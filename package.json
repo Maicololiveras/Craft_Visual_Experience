@@ -1,6 +1,6 @@
 {
   "name": "craft-visual-experience",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "Idea-to-prototype UI skill, visual feedback and debug workflows for local coding agents.",
   "license": "MIT",
   "keywords": [
@@ -17,7 +17,14 @@
     "skills",
     "prompts",
     "LICENSE",
-    "README.md"
+    "README.md",
+    "extensions",
+    "engine",
+    "adapters",
+    "scripts/install_native_host.py",
+    "browser-extension/chrome",
+    "docs/codegraft.md",
+    "docs/studio.md"
   ],
   "pi": {
     "skills": [
@@ -25,10 +32,13 @@
     ],
     "prompts": [
       "./prompts"
+    ],
+    "extensions": [
+      "./extensions"
     ]
   },
   "scripts": {
-    "test": "node --test browser-extension/tests/background.test.cjs",
+    "test": "node --test browser-extension/tests/*.test.cjs",
     "validate": "python3 scripts/validate.py",
     "package:extension": "python3 scripts/package_extension.py"
   }

@@ -1,0 +1,80 @@
+{
+  "schema": "craft.review.v1",
+  "projectId": "brisa-demo",
+  "title": "Brisa / Equipo Norte",
+  "revision": "r1",
+  "directions": [
+    {
+      "id": "editorial",
+      "title": "Agenda editorial",
+      "description": "Calma, foco y una agenda que pone el trabajo de hoy primero.",
+      "tradeoff": "Menos información simultánea; más claridad.",
+      "preview": "http://127.0.0.1:8080/docs/previews/brisa-editorial.svg",
+      "views": [
+        {
+          "id": "home",
+          "title": "01 · Inicio y tareas",
+          "url": "http://127.0.0.1:8080/examples/brisa/?layout=editorial&view=home"
+        },
+        {
+          "id": "detail",
+          "title": "02 · Detalle de tarea",
+          "url": "http://127.0.0.1:8080/examples/brisa/?layout=editorial&view=detail"
+        },
+        {
+          "id": "create",
+          "title": "03 · Crear tarea",
+          "url": "http://127.0.0.1:8080/examples/brisa/?layout=editorial&view=create"
+        }
+      ]
+    },
+    {
+      "id": "operations",
+      "title": "Panel operativo",
+      "description": "Indicadores y trabajo compacto para coordinar el equipo.",
+      "tradeoff": "Más densidad; requiere familiaridad con el producto.",
+      "preview": "http://127.0.0.1:8080/docs/previews/brisa-operations.svg",
+      "views": [
+        {
+          "id": "home",
+          "title": "01 · Inicio y tareas",
+          "url": "http://127.0.0.1:8080/examples/brisa/?layout=operations&view=home"
+        },
+        {
+          "id": "detail",
+          "title": "02 · Detalle de tarea",
+          "url": "http://127.0.0.1:8080/examples/brisa/?layout=operations&view=detail"
+        },
+        {
+          "id": "create",
+          "title": "03 · Crear tarea",
+          "url": "http://127.0.0.1:8080/examples/brisa/?layout=operations&view=create"
+        }
+      ]
+    },
+    {
+      "id": "board",
+      "title": "Tablero visual",
+      "description": "El progreso ocupa el centro: tareas organizadas por estado.",
+      "tradeoff": "Necesita más espacio horizontal.",
+      "preview": "http://127.0.0.1:8080/docs/previews/brisa-board.svg",
+      "views": [
+        {
+          "id": "home",
+          "title": "01 · Inicio y tareas",
+          "url": "http://127.0.0.1:8080/examples/brisa/?layout=board&view=home"
+        },
+        {
+          "id": "detail",
+          "title": "02 · Detalle de tarea",
+          "url": "http://127.0.0.1:8080/examples/brisa/?layout=board&view=detail"
+        },
+        {
+          "id": "create",
+          "title": "03 · Crear tarea",
+          "url": "http://127.0.0.1:8080/examples/brisa/?layout=board&view=create"
+        }
+      ]
+    }
+  ]
+}

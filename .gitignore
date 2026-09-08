@@ -7,3 +7,10 @@ artifacts/
 .env
 .env.*
 !.env.example
+
+.craft/
+native-host/config.json
+
+.codegraft/evidence/
+.codegraft/findings/
+.codegraft/thumbnails/

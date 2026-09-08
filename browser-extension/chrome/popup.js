@@ -14,3 +14,5 @@ document.getElementById('clear').onclick=async()=>{if(confirm('¿Vaciar los come
   }});
   const url=URL.createObjectURL(new Blob([JSON.stringify(result.result,null,2)],{type:'application/json'}));await api.downloads.download({url,filename:'visual-debug-'+Date.now()+'.json',saveAs:true});setTimeout(()=>URL.revokeObjectURL(url),10000);status.textContent='Diagnóstico exportado. Son señales para revisar, no errores confirmados.';
  }catch(e){status.textContent=e.message}};
+
+document.getElementById('studio').onclick=async()=>{try{const w=await api.windows.getCurrent();await api.sidePanel.open({windowId:w.id});window.close()}catch(e){status.textContent=e.message}};

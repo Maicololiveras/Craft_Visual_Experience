@@ -1,3 +1,7 @@
+# Nuevo: Craft Studio en Chrome/Edge
+
+El panel de propuestas, vistas y envío nativo se instala con la [guía de Craft Studio](studio.md). Lo siguiente describe la anotación clásica y su exportación, también disponibles en Firefox.
+
 # Revisar una web con comentarios
 
 La extensión añade anotaciones a la página abierta. El usuario controla la exportación; no hay envío automático al agente.

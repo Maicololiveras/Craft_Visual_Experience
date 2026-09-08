@@ -14,6 +14,26 @@ Skill para agentes locales · Prototipos interactivos · Excalidraw · Feedback 
 
 Craft convierte una solicitud de diseño en un proceso revisable: entender la intención, mostrar alternativas visuales, elegir una dirección, navegar un prototipo y validar la implementación con evidencia. Está pensado para web, escritorio y móvil; adapta el nivel de detalle al usuario.
 
+## Codegraft: trabajar sobre la UI real
+
+**Motor Go + explorador `.codegraft` + revisión visual del agente.** El agente puede inventariar componentes y tokens, recorrer prototipos, obtener evidencia de superficies disponibles y dejar sus propios hallazgos. En proyectos existentes conserva lo construido y comprueba cambios fuera del alcance. Las mejoras adicionales se implementan tras aprobar los hallazgos concretos.
+
+[Uso paso a paso](docs/codegraft.md) · [Cómo está construido](.codegraft/ARCHITECTURE.md) · [Inventario actual](.codegraft/PROJECT.md)
+
+Incluye adaptadores acotados para Windows, Android, iOS Simulator y TUI. Su presencia no equivale a validación en todos los dispositivos: consulta [cobertura y límites](docs/validation.md).
+
+## Craft Studio: elige, comenta y continúa
+
+La extensión propia para **Chrome/Edge** abre un panel nativo con dos etapas: primero comparas propuestas visuales, después recorres las vistas de la elegida y comentas elementos de la página.
+
+![Bocetos comparables de las tres propuestas incluidas en Craft Studio](docs/previews/Brisa-directions.svg)
+
+Las tarjetas usan estos bocetos ilustrativos; cada una abre el prototipo navegable correspondiente.
+
+**Enviar comentarios** los entrega al proyecto mediante Native Messaging. Con `/craft-listen`, Pi recibe la revisión automáticamente. **Seguir a implementación** envía una petición distinta para construir la propuesta elegida. El agente debe estar abierto y escuchando.
+
+[Instalar Craft Studio y el puente local](docs/studio.md) · [Contrato para agentes](skills/craft-visual-experience/references/studio.md)
+
 ## Pruébalo con un producto nuevo
 
 **Brisa** es una app de ejemplo para organizar el trabajo de un equipo pequeño. Compara tres direcciones del mismo producto: agenda editorial, panel operativo y tablero visual.
@@ -33,7 +53,7 @@ Las referencias WEGcode se conservan como [ejemplo de otro proyecto](examples/de
 Con Pi instalado:
 
 ```sh
-pi install git:github.com/Maicololiveras/Craft_Visual_Experience
+pi install git:github.com/Maicololiveras/Craft_Visual_Experience#feat/codegraft-native-agent
 ```
 
 Reinicia Pi o recarga sus recursos. Luego escribe:
@@ -44,7 +64,7 @@ Reinicia Pi o recarga sus recursos. Luego escribe:
 
 También puedes pedir directamente: «Usa craft-visual-experience para diseñar esta interfaz».
 
-El paquete registra la skill y el prompt. No instala automáticamente la extensión, Playwright ni un servidor MCP. No requiere una publicación en npm.
+El paquete registra la skill, el prompt y el listener de revisión para Pi. No instala automáticamente la extensión, Playwright ni un servidor MCP. No requiere una publicación en npm.
 
 ## Explora lo que incluye
 
@@ -54,7 +74,7 @@ El paquete registra la skill y el prompt. No instala automáticamente la extensi
 | Prototipo interactivo | Navegar, cambiar densidad y dispositivo, comentar, simular errores y revisar Debug | [HTML autocontenido](examples/interactive/index.html) |
 | Escritorio | Editar 32 pantallas: 14 Dev, 12 Work y 6 compartidas | [Excalidraw completo](examples/desktop/WEGcode-todas-las-vistas.excalidraw) · [Índice](examples/desktop/GUIA-DE-VISTAS.md) |
 | Móvil | Editar 12 pantallas en iOS 390, Android 360 y Android 412 | [Excalidraw móvil](examples/mobile/Mobile-views.excalidraw) |
-| Extensión | Señalar elementos, comentar, capturar opcionalmente y exportar JSON | [Instalación y recorrido](docs/browser-extension.md) |
+| Extensión | Elegir propuestas, revisar vistas, anotar y enviar a Pi | [Instalación y recorrido](docs/browser-extension.md) |
 | Debug | Inspección DOM y comprobaciones con Playwright | [Validación y límites](docs/validation.md) |
 | Instalador | Copiar la skill a Pi, Gentle AI, Codex o Claude con respaldo | [Instalación detallada](docs/installation.md) |
 | Integración | Entender contratos, capacidades y cómo extender | [Arquitectura](docs/architecture.md) |
@@ -95,7 +115,7 @@ Para Android pregunta dónde quieres revisar: navegador, emulador o dispositivo 
 2. Abre `chrome://extensions` y activa **Modo de desarrollador**.
 3. Pulsa **Cargar descomprimida** y elige `browser-extension/chrome`.
 4. Fija **Visual Feedback — Craft UI** y abre tu web.
-5. Selecciona un elemento, escribe un comentario y exporta el JSON para tu agente.
+5. Abre **Craft Studio**, conecta el proyecto y sigue el [recorrido del panel nativo](docs/studio.md). El popup conserva la exportación JSON.
 
 También incluye una variante para Firefox y funciona con la carpeta Chrome en Edge. [Recorrido completo, permisos y límites](docs/browser-extension.md).
 
@@ -103,7 +123,7 @@ También incluye una variante para Firefox y funciona con la carpeta Chrome en E
 
 Incluye pruebas del instalador, pruebas del background de la extensión con APIs simuladas, validación de manifiestos y documentos, y CI para Windows, Linux y macOS. Consulta [qué valida cada prueba](docs/validation.md).
 
-La skill guía al agente; no garantiza por sí sola un resultado perfecto. La extensión todavía necesita validación en navegadores reales. El prototipo no equivale a una aplicación WPF, SwiftUI o Android terminada. En iOS puedes revisar las vistas web y trabajar con un agente en otro equipo; no se entrega un instalador nativo de Pi ni una extensión Safari.
+La skill guía al agente; no garantiza por sí sola un resultado perfecto. Consulta la evidencia y los límites del panel nativo en [validación](docs/validation.md). El prototipo no equivale a una aplicación WPF, SwiftUI o Android terminada. En iOS puedes revisar las vistas web y trabajar con un agente en otro equipo; no se entrega un instalador nativo de Pi ni una extensión Safari.
 
 ## Desarrollo
 

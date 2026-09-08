@@ -7,6 +7,12 @@ description: Diseñar y mejorar interfaces web, escritorio y móviles desde una 
 
 Convertir la idea en una experiencia elegible y verificable. «Perfecto» es una aspiración de calidad: no declarar ausencia de errores ni rendimiento sin evidencia.
 
+## Continuidad de proyecto y revisión del agente
+
+Para proyectos existentes, leer `.codegraft/PROJECT.md`, `ARCHITECTURE.md` y `NOTES.md` si existen. Actualizar el inventario con `codegraft explore` cuando el motor esté disponible. Preservar componentes, tokens y navegación; proponer únicamente la adición solicitada en su contexto. El inventario heurístico no demuestra una réplica visual: contrastarlo con la aplicación real.
+
+Para exploración automática y UI/TUI/escritorio/móvil, leer [codegraft.md](references/codegraft.md). El agente puede navegar prototipos autorizados, capturar y registrar comentarios propios con evidencia. Pedir aprobación para implementar hallazgos adicionales en la app actual; no repetir aprobación del alcance ya pedido. No esperar capturas manuales cuando haya un adaptador funcional y un destino autorizado.
+
 ## Detectar y encuadrar
 
 Leer contexto, instrucciones del proyecto, pantallas/código actuales y comentarios. Clasificar el encargo: explorar, diseñar, implementar o reparar. Registrar plataforma, usuario, tarea principal, dirección existente y restricciones. Mantener elecciones previas; no reiniciar discovery ante una corrección puntual.
@@ -36,6 +42,10 @@ Descubrir herramientas realmente conectadas. Leer [validation.md](references/val
 Si no hay navegador controlable, usar el helper Playwright solo si el entorno permite ejecución y dependencias. `scripts/web_probe.mjs URL OUTPUT_DIR` captura Chromium a tres anchos y reporta señales observables; no prueba todo el flujo ni demuestra accesibilidad completa. Documentar si faltan dependencias y continuar con la revisión permitida. Nunca instalar paquetes ni lanzar herramientas privilegiadas para eludir un bloqueo.
 
 Reproducir cada fallo, aislar su causa, corregir el alcance mínimo y repetir el caso más una regresión vecina justificada. Tras dos intentos sin evidencia nueva, cambiar hipótesis/instrumentación; detener la corrección afectada y explicar el bloqueo si falta acceso o entorno. No esconder errores, desactivar pruebas, borrar datos ni ampliar despliegues para conseguir un resultado verde.
+
+## Revisión con extensión propia
+
+Si el repositorio incluye Craft Studio, usar su panel de navegador: primero propuestas con previsualizaciones comparables; después de la selección mostrar las vistas de esa dirección. Preparar `.craft/session.json` siguiendo [studio.md](references/studio.md). No abrir directamente la edición ni iniciar producción antes de elegir. Conservar una selección existente salvo que el usuario quiera cambiarla.
 
 ## Incorporar comentarios
 
