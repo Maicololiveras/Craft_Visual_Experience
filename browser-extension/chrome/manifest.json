@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Visual Feedback \u2014 Craft UI",
+  "version": "1.0.0",
+  "description": "Comentarios visuales y capturas locales para revisar interfaces con tu agente.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "downloads"
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "name": "craft-visual-experience",
+  "version": "1.0.0",
+  "description": "Idea-to-prototype UI skill, visual feedback and debug workflows for local coding agents.",
+  "license": "MIT",
+  "keywords": [
+    "pi-package",
+    "agent-skills",
+    "ui",
+    "excalidraw"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Maicololiveras/Craft_Visual_Experience.git"
+  },
+  "files": [
+    "skills",
+    "prompts",
+    "LICENSE",
+    "README.md"
+  ],
+  "pi": {
+    "skills": [
+      "./skills"
+    ],
+    "prompts": [
+      "./prompts"
+    ]
+  },
+  "scripts": {
+    "test": "node --test browser-extension/tests/background.test.cjs",
+    "validate": "python3 scripts/validate.py",
+    "package:extension": "python3 scripts/package_extension.py"
+  }
+}

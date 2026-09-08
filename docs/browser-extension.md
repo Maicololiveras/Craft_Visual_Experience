@@ -1,0 +1,41 @@
+# Revisar una web con comentarios
+
+La extensión añade anotaciones a la página abierta. El usuario controla la exportación; no hay envío automático al agente.
+
+**Abrir web → señalar elemento → escribir comentario → guardar → exportar JSON → adjuntar al agente → reproducir y verificar.**
+
+## Chrome y Edge
+
+1. Descarga o clona el repositorio en una carpeta estable.
+2. Abre `chrome://extensions` (Edge: `edge://extensions`).
+3. Activa **Modo de desarrollador**.
+4. Selecciona **Cargar descomprimida** y elige `browser-extension/chrome`.
+5. Fija la extensión desde el menú de la pieza de rompecabezas.
+6. En una página HTTP(S), pulsa **Señalar página**, elige el elemento y escribe el cambio.
+7. Decide si incluir una captura visible. Guarda y exporta desde el popup.
+
+Esc sale de la selección. Si cambias el tamaño o haces scroll mientras anotas, selecciona otra vez el elemento. Conserva hasta 20 comentarios; las capturas dependen de la cuota disponible.
+
+## Firefox
+
+Abre `about:debugging#/runtime/this-firefox`, carga complemento temporal y selecciona `browser-extension/firefox/manifest.json`. Requiere Firefox 126+. Para instalación permanente se necesita firmar/distribuir mediante Mozilla; esta copia temporal se elimina al cerrar el navegador.
+
+## Diagnóstico
+
+**Diagnóstico de UI** exporta indicios de overflow horizontal, controles pequeños y candidatos sin nombre accesible. El agente debe revisar los resultados: son heurísticas, no una certificación de accesibilidad. No recoge la consola ni la red histórica.
+
+## Datos y permisos
+
+Usa `activeTab`, `scripting`, `storage` y `downloads`. Guarda comentarios localmente y elimina query/hash de la URL exportada. La ruta, texto y captura pueden contener contenido del proyecto; revisa el archivo antes de compartirlo. No hay host externo ni puente MCP en vivo.
+
+No actúa sobre páginas internas del navegador, tiendas ni aplicaciones nativas. Los iframes y shadow DOM pueden limitar la selección. No se entrega extensión Safari/iOS.
+
+## Paquete distribuible
+
+```sh
+python scripts/package_extension.py
+```
+
+Produce `dist/visual-feedback-extension.zip`. El ZIP contiene las carpetas Chrome y Firefox, documentación y pruebas; extrae y carga la carpeta del navegador.
+
+[Documentación técnica y fuentes oficiales](../browser-extension/LEEME.md).

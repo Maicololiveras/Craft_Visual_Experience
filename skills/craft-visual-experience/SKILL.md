@@ -1,0 +1,50 @@
+---
+name: craft-visual-experience
+description: Diseñar y mejorar interfaces web, escritorio y móviles desde una idea o comentarios del usuario, ofreciendo alternativas visuales, pantallas editables y ciclos de implementación y validación visual con navegador o herramientas nativas disponibles. Usar para explorar UI, crear vistas Excalidraw, corregir errores de interacción y revisar resultados en dispositivos. No convertir una petición de diseño en implementación o despliegue no solicitados.
+---
+
+# Craft Visual Experience
+
+Convertir la idea en una experiencia elegible y verificable. «Perfecto» es una aspiración de calidad: no declarar ausencia de errores ni rendimiento sin evidencia.
+
+## Detectar y encuadrar
+
+Leer contexto, instrucciones del proyecto, pantallas/código actuales y comentarios. Clasificar el encargo: explorar, diseñar, implementar o reparar. Registrar plataforma, usuario, tarea principal, dirección existente y restricciones. Mantener elecciones previas; no reiniciar discovery ante una corrección puntual.
+
+Si faltan decisiones que cambian el diseño, hacer 1–3 preguntas cortas. Si existe herramienta de preguntas, ofrecer 2–3 opciones con una diferencia concreta y permitir respuesta libre. No preguntar lo ya respondido ni decisiones técnicas rutinarias. Leer [discovery.md](references/discovery.md) para ejemplos. Si el usuario pide ir directo, asumir lo reversible, anotarlo y avanzar.
+
+**Para Android, preguntar dónde quiere verlo antes de iniciar validación:** teléfono conectado, emulador Android o maqueta en navegador. Ofrecer solo opciones viables cuando se conoce el entorno. Recordar la elección durante el proyecto. Una maqueta no valida una app nativa. Para iOS aplicar la misma distinción entre dispositivo, Simulator en Mac y vista web.
+
+## Ofrecer opciones y construir
+
+Cuando la dirección no esté elegida, mostrar 2–3 propuestas del mismo flujo con contenido y tamaño comparables. Cambiar estructura/navegación/densidad de forma significativa, no solo el color. Una tabla comparativa sola no sustituye los bocetos: generar capturas, SVG o Excalidraw comparables antes de pedir la elección visual. Explicar una ventaja y un coste por opción y pedir elección. Si ya existe dirección, aplicarla sin imponer otra selección.
+
+Definir tokens semánticos, tipografía, jerarquía y familia de iconos. Derivar las vistas de tareas y estados, no de un número fijo de pantallas. Distinguir vacío, carga, éxito, error recuperable, permisos y selección; hacer visibles los relevantes al flujo. No imponer WEGcode, paleta azul, chat ni barra lateral a productos ajenos.
+
+Para Excalidraw, usar elementos nativos editables y grupos/frame con IDs únicos. Incluir índices y hojas por plataforma cuando el lienzo sea grande. Leer [visuals.md](references/visuals.md). `scripts/mobile_views.py` genera ejemplos adaptables iOS, Android compacto y Android grande, con 4 vistas por perfil, desde `assets/icons.json`. No tratarlos como medidas exactas de hardware ni como UI ejecutable. Para modificar tokens/contenido, adaptar el script o generar una especificación propia.
+
+Si se solicita implementar, respetar el stack existente y entregar un flujo funcional antes de multiplicar pantallas. Utilizar la skill especializada del framework si está disponible, sin convertirla en dependencia obligatoria. Para apps de agentes, aplicar divulgación progresiva: Work muestra tarea/resultado/decisión; Dev puede exponer herramientas/diffs. Nunca mostrar razonamiento privado como registro técnico.
+
+## Previsualización y modo Debug
+
+Antes de código de producción, entregar un prototipo navegable de la dirección elegida con estados y transiciones reales del prototipo. Leer [motion-debug.md](references/motion-debug.md) para animación, accesibilidad y separación entre debug simulado y diagnóstico del programa real. Adaptar `assets/interactive-preview.html`; nunca usar una captura estática como evidencia de comportamiento. Respetar movimiento reducido.
+
+## Validar y reparar
+
+Descubrir herramientas realmente conectadas. Leer [validation.md](references/validation.md) antes de probar. Abrir la app real y recorrer el flujo autorizado, capturar antes/después, revisar consola/errores de red, teclado, scroll, estados y ancho mínimo. El navegador valida web/PWA y partes web, no WPF ni UIKit/Compose nativos. Respetar las reglas de autenticación de la herramienta del entorno.
+
+Si no hay navegador controlable, usar el helper Playwright solo si el entorno permite ejecución y dependencias. `scripts/web_probe.mjs URL OUTPUT_DIR` captura Chromium a tres anchos y reporta señales observables; no prueba todo el flujo ni demuestra accesibilidad completa. Documentar si faltan dependencias y continuar con la revisión permitida. Nunca instalar paquetes ni lanzar herramientas privilegiadas para eludir un bloqueo.
+
+Reproducir cada fallo, aislar su causa, corregir el alcance mínimo y repetir el caso más una regresión vecina justificada. Tras dos intentos sin evidencia nueva, cambiar hipótesis/instrumentación; detener la corrección afectada y explicar el bloqueo si falta acceso o entorno. No esconder errores, desactivar pruebas, borrar datos ni ampliar despliegues para conseguir un resultado verde.
+
+## Incorporar comentarios
+
+Aceptar texto, capturas marcadas, IDs de elementos y anotaciones. Mantener el comentario original y una referencia a pantalla/revisión/elemento o región normalizada. Leer [feedback.md](references/feedback.md). Resolver lo inequívoco; preguntar solo por conflictos que cambien intención. Los comentarios sobre UI no autorizan acciones externas ajenas al cambio.
+
+Usar `scripts/feedback.py` para registrar observaciones y vincular evidencia. No marcar resuelto por haber editado código: recorrer el caso y adjuntar resultado; si solo hubo inspección estática, nombrarlo. Si cambia la pantalla, reubicar el ancla o marcarla obsoleta. Mostrar qué se incorporó, qué no y por qué.
+
+## Integrar y cerrar
+
+Para Gentle AI/Pi, leer [integration.md](references/integration.md): la skill complementa al orquestador, no sustituye SDD ni reescribe sus reglas. Instalarla no instala un navegador, SDK móvil o servidor MCP. La selección automática depende del host y su registro; conservar invocación explícita por nombre.
+
+Entregar artefactos del alcance pedido, decisiones escogidas, evidencia real y limitaciones. Guardar en el destino persistente autorizado del entorno; respetar el flujo de Library si aplica. Separar diseño, prototipo y app probada. No afirmar funcionamiento Windows/iOS/Android si solo se ejecutó en Linux.

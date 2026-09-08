@@ -1,0 +1,194 @@
+[
+  {
+    "id": "D01",
+    "title": "Inicio Dev",
+    "mode": "DEV",
+    "note": "Entrada limpia. Explorador, navegador y actividad cerrados."
+  },
+  {
+    "id": "D02",
+    "title": "Conversación y streaming",
+    "mode": "DEV",
+    "note": "La respuesta crece en el mismo mensaje; el estado de herramientas se despliega a petición."
+  },
+  {
+    "id": "D03",
+    "title": "Explorador y editor",
+    "mode": "DEV",
+    "note": "Se abre al pedir un archivo; selección anclada al archivo y su versión."
+  },
+  {
+    "id": "D04",
+    "title": "Navegador de desarrollo",
+    "mode": "DEV",
+    "note": "Abierto por el agente para comprobar UI. No roba foco si hay selección o edición activa."
+  },
+  {
+    "id": "D05",
+    "title": "Diff y revisión",
+    "mode": "DEV",
+    "note": "Se abre al existir una propuesta relevante; aplicar y descartar son explícitos."
+  },
+  {
+    "id": "D06",
+    "title": "Orquestador y subagentes",
+    "mode": "DEV",
+    "note": "FG y BG explícitos. Detener una tarea no cancela automáticamente las demás."
+  },
+  {
+    "id": "D07",
+    "title": "Plan SDD",
+    "mode": "DEV",
+    "note": "Plan desplegado solo para cambios que requieren ese recorrido."
+  },
+  {
+    "id": "D08",
+    "title": "Pruebas y revisión",
+    "mode": "DEV",
+    "note": "Estado de ejemplo. La implementación deberá enlazar evidencias reales."
+  },
+  {
+    "id": "D09",
+    "title": "Skills y creación",
+    "mode": "DEV",
+    "note": "Selección de skill más editor breve; instalación y permisos se revisan antes de activar."
+  },
+  {
+    "id": "D10",
+    "title": "Conectores MCP",
+    "mode": "DEV",
+    "note": "Estados de conexión reales, alcance por proyecto y reconexión."
+  },
+  {
+    "id": "D11",
+    "title": "Modelos y asignación",
+    "mode": "DEV",
+    "note": "Login solo mediante proveedores compatibles; no presupone uso de una suscripción en APIs arbitrarias."
+  },
+  {
+    "id": "D12",
+    "title": "Proyectos y sesiones",
+    "mode": "DEV",
+    "note": "Abrir proyecto no altera sesiones previas. Búsqueda por nombre."
+  },
+  {
+    "id": "D13",
+    "title": "Terminal y eventos",
+    "mode": "DEV",
+    "note": "Salida de herramientas, no razonamiento privado. Panel técnico bajo demanda."
+  },
+  {
+    "id": "D14",
+    "title": "Consumo y diagnóstico",
+    "mode": "DEV",
+    "note": "Solo mostrar cuotas y costes si el proveedor los informa."
+  },
+  {
+    "id": "W01",
+    "title": "Inicio Work",
+    "mode": "WORK",
+    "note": "Mismo shell. El usuario expresa una tarea y no configura herramientas."
+  },
+  {
+    "id": "W02",
+    "title": "Conversación Work",
+    "mode": "WORK",
+    "note": "Avance en lenguaje cotidiano, sin comandos ni subagentes."
+  },
+  {
+    "id": "W03",
+    "title": "Elegir proyecto",
+    "mode": "WORK",
+    "note": "Nombre y contexto cotidiano, sin rutas ni ramas."
+  },
+  {
+    "id": "W04",
+    "title": "Documentos del proyecto",
+    "mode": "WORK",
+    "note": "Muestra formato y capacidad disponible; no promete edición universal."
+  },
+  {
+    "id": "W05",
+    "title": "Documento y comentarios",
+    "mode": "WORK",
+    "note": "La propuesta queda vinculada a la selección y a la versión del documento."
+  },
+  {
+    "id": "W06",
+    "title": "Hoja de cálculo",
+    "mode": "WORK",
+    "note": "Selección de celdas, fórmula propuesta y resumen; aplicar requiere revisar la propuesta."
+  },
+  {
+    "id": "W07",
+    "title": "Buscar y consultar fuentes",
+    "mode": "WORK",
+    "note": "El navegador se abre para mostrar una fuente; navegación técnica oculta."
+  },
+  {
+    "id": "W08",
+    "title": "Comparar cambios",
+    "mode": "WORK",
+    "note": "Antes y después, sin signos Git. Guardar como nueva versión permite volver atrás."
+  },
+  {
+    "id": "W09",
+    "title": "Avance del trabajo",
+    "mode": "WORK",
+    "note": "Agrupa tareas internas en resultados comprensibles; mantiene detener y pedir ayuda."
+  },
+  {
+    "id": "W10",
+    "title": "Ayudas y preferencias",
+    "mode": "WORK",
+    "note": "Skills traducidas a ayudas; creación guiada por descripción sin editar archivos."
+  },
+  {
+    "id": "W11",
+    "title": "Resultado y exportación",
+    "mode": "WORK",
+    "note": "Entrega con vista previa; exportar no equivale a enviar a otras personas."
+  },
+  {
+    "id": "W12",
+    "title": "Historial y recuperación",
+    "mode": "WORK",
+    "note": "Recuperar crea una nueva versión y conserva el historial."
+  },
+  {
+    "id": "S01",
+    "title": "Acceso y perfil",
+    "mode": "WORK",
+    "note": "La empresa define los modos permitidos; el nombre de Windows no autentica por sí solo."
+  },
+  {
+    "id": "S02",
+    "title": "Ajustes",
+    "mode": "WORK",
+    "note": "Preferencias globales; configuración técnica solo visible a perfiles autorizados."
+  },
+  {
+    "id": "S03",
+    "title": "Búsqueda y acciones",
+    "mode": "DEV",
+    "note": "Accesible con teclado. Esc cierra y devuelve foco al control de origen."
+  },
+  {
+    "id": "S04",
+    "title": "Decisión necesaria",
+    "mode": "WORK",
+    "note": "Confirmación concreta de una acción con efecto externo. No pedirla para cada lectura."
+  },
+  {
+    "id": "S05",
+    "title": "Error y reconexión",
+    "mode": "WORK",
+    "note": "Conservar borrador y selección. Reintentar no duplica la acción anterior."
+  },
+  {
+    "id": "S06",
+    "title": "Ventana compacta",
+    "mode": "WORK",
+    "note": "Diseño a 760 DIP de ancho: un solo panel. Navegador y documentos sustituyen el centro."
+  }
+]

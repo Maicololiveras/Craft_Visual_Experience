@@ -1,0 +1,14 @@
+interface:
+  display_name: Craft Visual Experience
+  short_description: Diseña, compara y valida interfaces con comentarios
+  default_prompt: Usa $craft-visual-experience para transformar mi idea en opciones
+    visuales y validar la experiencia elegida.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true
