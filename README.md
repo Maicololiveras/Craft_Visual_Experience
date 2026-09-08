@@ -2,6 +2,8 @@
 
 # Craft Visual Experience
 
+![Craft Visual Experience: de la idea a la experiencia, con bocetos, interfaces y colaboración visual](docs/previews/Craft-hero.png)
+
 **De una idea a una interfaz que puedes explorar, comentar y mejorar.**
 
 Skill para agentes locales · Prototipos interactivos · Excalidraw · Feedback visual
