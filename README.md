@@ -12,27 +12,19 @@ Skill para agentes locales · Prototipos interactivos · Excalidraw · Feedback 
 
 Craft convierte una solicitud de diseño en un proceso revisable: entender la intención, mostrar alternativas visuales, elegir una dirección, navegar un prototipo y validar la implementación con evidencia. Está pensado para web, escritorio y móvil; adapta el nivel de detalle al usuario.
 
-## Un vistazo
+## Pruébalo con un producto nuevo
 
-### Escritorio · Desarrollo
+**Brisa** es una app de ejemplo para organizar el trabajo de un equipo pequeño. Compara tres direcciones del mismo producto: agenda editorial, panel operativo y tablero visual.
 
-Paneles de agentes, archivos, diff y herramientas disponibles cuando hacen falta.
+![Tres direcciones visuales originales para Brisa](docs/previews/Brisa-directions.svg)
 
-![Galería de las vistas de desarrollo](docs/previews/Dev-preview.png)
+Los visuales de arriba son bocetos. La [demo interactiva](examples/brisa/index.html) permite crear tareas, abrir detalles, completarlas, cambiar a móvil y exportar comentarios. Los datos duran esta sesión; no hay backend.
 
-### Escritorio · Trabajo
+Desde la carpeta del repositorio ejecuta `python -m http.server 8080 --bind 127.0.0.1` y abre [Brisa en tu navegador](http://127.0.0.1:8080/examples/brisa/). También puedes abrir directamente el HTML.
 
-Una experiencia centrada en proyectos, documentos y tareas, con lenguaje cotidiano.
+**[Prompts por etapas: de tu idea a un producto](docs/new-product-prompts.md)** · **[Diagrama completo del flujo](docs/craft-flow.html)** · **[Publicaciones para X y Discord](docs/announcements.md)**
 
-![Galería de las vistas de trabajo](docs/previews/Work-preview.png)
-
-### Móvil · iOS y Android
-
-Doce vistas editables: inicio, conversación, archivos y documento en tres tamaños de referencia.
-
-![Galería de doce vistas móviles](docs/previews/Mobile-preview.png)
-
-Estas imágenes son vistas de diseño, no capturas de aplicaciones nativas terminadas. WEGcode es el ejemplo incluido: la skill debe adaptar la identidad visual a cada proyecto.
+Las referencias WEGcode se conservan como [ejemplo de otro proyecto](examples/desktop/GUIA-DE-VISTAS.md). No definen la marca ni la composición de nuevos productos. También están disponibles las [12 vistas móviles editables](examples/mobile/Mobile-views.excalidraw).
 
 ## Instala en Pi
 
