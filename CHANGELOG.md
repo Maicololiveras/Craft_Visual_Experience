@@ -1,5 +1,7 @@
 # 1.4.0
 
+- Comando portable `npm run build:native` y documentación explícita de requisitos, binarios locales y escucha automática de Pi.
+
 - Servidor MCP instalable para Pi con registro lazy, raíz de proyecto bloqueada y seis herramientas compactas.
 - MCP App de Craft Studio para elegir cards, recorrer vistas, comentar y aprobar dentro de hosts compatibles.
 - Navegación Playwright acotada reutiliza el runner validado; la extensión Chrome/Edge sigue disponible para navegación y anotación a pantalla completa.

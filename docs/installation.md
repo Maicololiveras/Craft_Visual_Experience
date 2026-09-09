@@ -13,6 +13,24 @@ Reinicia o ejecuta `/reload` y utiliza `/craft-visual Tu idea`. La extensión re
 
 Para otros hosts MCP, copia `mcp.json` al proyecto o configura `node /ruta/absoluta/Craft_Visual_Experience/mcp/craft-mcp.mjs` con `CRAFT_PROJECT` apuntando al proyecto autorizado. Consulta [MCP Browser y Studio](mcp.md).
 
+## Motor Go y binario local
+
+La instalación desde Git entrega el código fuente, no binarios precompilados. Requiere Node.js 20+ para el MCP y Go 1.23+ para compilar el motor. Sin binario, el MCP ejecuta `go run`; compilar una vez evita repetir ese arranque durante las revisiones.
+
+Desde un checkout del repositorio, tanto en PowerShell como en Linux/macOS:
+
+```sh
+npm run build:native
+pi install npm:pi-mcp-adapter
+pi install .
+```
+
+El comando compila para el equipo actual y coloca el ejecutable donde lo busca el MCP: `dist/codegraft-windows-amd64.exe` en Windows x64, `dist/codegraft-darwin-arm64` en macOS ARM y `dist/codegraft` en Linux. En otras arquitecturas usa `dist/codegraft` o `dist/codegraft.exe`. Recompila después de actualizar el motor.
+
+Para usar un ejecutable situado fuera del paquete, define `CRAFT_CODEGRAFT_BIN` con su ruta absoluta antes de iniciar Pi. Los jobs `native-go` de GitHub Actions también ofrecen binarios como artefactos de cada ejecución exitosa; tras descargarlos y extraerlos, configura esa variable. Esos artefactos no son una release ni forman parte del checkout Git.
+
+La escucha de eventos empieza automáticamente al abrir la sesión de Pi. `/craft-stop` la detiene y `/craft-listen` la reinicia; no necesitas ejecutarlo en cada arranque.
+
 ## Instalador de copia local
 
 Alternativa para agentes que descubren carpetas de skills. Requiere Python 3.9+ y un directorio de proyecto existente. No necesitas usar ambos métodos en Pi.

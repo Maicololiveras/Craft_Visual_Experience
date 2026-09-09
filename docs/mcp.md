@@ -26,7 +26,7 @@ El flujo visual es `shape → craft_studio → elección humana → screens → 
 
 ## Límites
 
-- Node.js 20+; el binario `dist/codegraft` es preferido y el checkout usa Go como fallback.
+- Node.js 20+ y Go 1.23+ para compilar. La instalación desde Git no contiene binarios precompilados: ejecuta `npm run build:native` en el checkout. El MCP detecta ese ejecutable; si no existe, usa `go run`. También acepta una ruta absoluta en `CRAFT_CODEGRAFT_BIN`. Consulta [instalación del motor](installation.md#motor-go-y-binario-local).
 - Playwright/Chromium se requieren solo al invocar navegación automatizada.
 - La UI web no sustituye validación nativa WPF, UIKit, Compose o TUI; sus adaptadores producen evidencia separada.
 - El proyecto queda fijado al arrancar el servidor. Comparaciones y evidencia no aceptan rutas fuera de esa raíz.

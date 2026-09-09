@@ -52,6 +52,8 @@ Las referencias WEGcode se conservan como [ejemplo de otro proyecto](examples/de
 
 Con Pi instalado:
 
+El checkout Git entrega fuentes del motor: necesitas Go 1.23+ o configurar un binario compilado mediante `CRAFT_CODEGRAFT_BIN`. Para compilar una vez y usarlo desde Pi, sigue la [instalación del motor Go](docs/installation.md#motor-go-y-binario-local) (`npm run build:native`).
+
 ```sh
 pi install npm:pi-mcp-adapter
 pi install git:github.com/Maicololiveras/Craft_Visual_Experience

@@ -30,6 +30,7 @@
     "adapters/browser_review.mjs",
     "adapters/screenview_lite.py",
     "scripts/install_native_host.py",
+    "scripts/build_native.mjs",
     "browser-extension/chrome",
     "docs/codegraft.md",
     "docs/studio.md",
@@ -49,6 +50,7 @@
     ]
   },
   "scripts": {
+    "build:native": "node scripts/build_native.mjs",
     "test": "node --test browser-extension/tests/*.test.cjs",
     "validate": "python3 scripts/validate.py",
     "package:extension": "python3 scripts/package_extension.py"

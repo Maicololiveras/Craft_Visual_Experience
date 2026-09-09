@@ -28,7 +28,7 @@ En otra terminal, dentro del mismo proyecto:
 pi install .
 ```
 
-Reinicia Pi, abre el proyecto y ejecuta `/craft-listen`. El comando escucha el proyecto actual hasta cerrar/cambiar la sesión o ejecutar `/craft-stop`. Para probar directamente el checkout: `pi -e ./extensions/craft-review.ts`.
+Reinicia Pi y abre el proyecto: la escucha comienza automáticamente, incluso si el agente aún no creó la sesión de revisión. `/craft-stop` la detiene y `/craft-listen` permite reiniciarla manualmente. Para probar directamente el checkout: `pi -e ./extensions/craft-review.ts`. Para instalar también el MCP y compilar su motor, sigue la [guía de instalación](installation.md#motor-go-y-binario-local).
 
 En Chrome: icono de Craft → **Abrir Craft Studio** → **Conectar proyecto**. Elige una de las tres direcciones; la selección se persiste para el agente. Este genera todas las vistas con `codegraft screens`. Abre cada card, comenta y pulsa **Enviar comentarios** para solicitar una nueva revisión. Cuando no haya comentarios pendientes, **Aprobar diseño y preparar implementación** congela la revisión y permite generar el contrato de código.
 

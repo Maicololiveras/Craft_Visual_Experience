@@ -25,7 +25,7 @@ const tools=[
 async function executable(){
  const explicit=process.env.CRAFT_CODEGRAFT_BIN;
  const packaged=process.platform==='win32'&&process.arch==='x64'?'codegraft-windows-amd64.exe':process.platform==='darwin'&&process.arch==='arm64'?'codegraft-darwin-arm64':process.platform==='linux'&&process.arch==='x64'?'codegraft':null;
- const candidates=explicit?[resolve(explicit)]:packaged?[join(packageRoot,'dist',packaged)]:[];
+ const candidates=explicit?[resolve(explicit)]:[join(packageRoot,'dist',packaged||(process.platform==='win32'?'codegraft.exe':'codegraft'))];
  for(const candidate of candidates){try{await access(candidate,constants.X_OK);return {command:candidate,prefix:[]}}catch{}}
  return {command:'go',prefix:['-C',join(packageRoot,'engine'),'run','./cmd/codegraft']};
 }
