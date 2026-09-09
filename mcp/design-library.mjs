@@ -13,7 +13,7 @@ export class DesignLibrary {
  async generateImage(spec){const result=await this.transact(()=>this.withSpec(spec,p=>this.read(['image','--spec',p])));this.cache.delete('references');return result}
  async imageStatus(){return this.read(['image-status'])}
  async inspect(id){return this.read(['artifact','--artifact',id])}
- async edit(a){return this.transact(()=>this.withSpec({revision:a.revision,directionId:a.directionId,changes:a.changes},p=>this.read(['edit','--spec',p,'--base-url',this.origin()])))}
+ async edit(a){return this.transact(()=>this.withSpec({revision:a.revision,directionId:a.directionId,changes:a.changes,operations:a.operations},p=>this.read(['edit','--spec',p,'--base-url',this.origin()])))}
  async restore(a){return this.transact(()=>this.read(['restore','--artifact',a.artifactId,'--revision',a.revision,'--base-url',this.origin()]))}
  async reference(a){const result=await this.transact(()=>this.withSpec({path:a.path,title:a.title||'',notes:a.notes||'',sourceUrl:a.sourceUrl||'',notify:!!a.notify,revision:a.revision||''},p=>this.read(['reference','--spec',p])));this.cache.delete('references');return result}
  async upload(a){

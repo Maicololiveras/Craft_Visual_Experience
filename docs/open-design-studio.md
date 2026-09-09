@@ -2,7 +2,7 @@
 
 Craft es software MIT. El mismo flujo funciona con un cliente MCP stdio, con MCP Apps cuando el host lo soporta, o con el panel Chrome/Edge. No necesita una cuenta de Anthropic ni una API propietaria para renderizar. El modelo, su coste y sus permisos pertenecen al agente anfitrión.
 
-La versión 1.6 añade [edición manual, referencias y biblioteca con exportaciones](design-editor.md).
+La versión 1.8 amplía el lienzo con capas y propuestas editables; consulta [edición manual, referencias y biblioteca con exportaciones](design-editor.md).
 
 ## Instalación local
 
@@ -21,7 +21,7 @@ Invoca `craft_studio` con `{"action":"local"}`. Abre la URL devuelta en el naveg
 
 ## Diseño nuevo
 
-El agente ejecuta `craft_design` con `action: shape` y una especificación `craft.design.v1`. El binario genera tres direcciones: foco, mando y lienzo. Cada una tiene una imagen de resumen y un prototipo HTML navegable. La imagen SVG resume la idea; el HTML es la referencia del comportamiento. Los datos son de ejemplo, no resultados de negocio reales.
+El agente ejecuta `craft_design` con `action: shape` y una especificación `craft.design.v1`. El binario genera tres direcciones: foco, mando y lienzo. Cada una puede incluir una escena editable y un prototipo HTML navegable. El SVG representa sus capas (o resume las plantillas antiguas); el HTML es la referencia del comportamiento. Los datos son de ejemplo, no resultados de negocio reales.
 
 La persona explora y elige. El agente recibe `direction.selected`, define el mapa de vistas y ejecuta `screens`. Ejemplo reducido:
 
@@ -94,7 +94,7 @@ La captura conserva el archivo y su hash. `image: true` entrega además una imag
 - HTTP y WebSockets se permiten únicamente en los orígenes registrados para la dirección abierta. Las redirecciones HTTP se revisan antes de seguirlas. APIs, fuentes o HMR en otro origen necesitan una vista registrada explícitamente. Service workers siguen bloqueados.
 - No hay streaming de escritorio remoto. La ventana aparece donde corre el MCP. Un viewport móvil prueba web responsive, no UIKit ni Compose.
 - La TUI conserva el preview ANSI y su comando interactivo real. WPF, Android e iOS mantienen los adaptadores de captura existentes; no se afirma paridad nativa por pasar tests de Chromium.
-- Las imágenes de propuesta no sustituyen la ejecución. El renderizador no es un editor general de vectores con arrastre y redimensionamiento, ni sincroniza bibliotecas de diseño automáticamente.
+- Las imágenes de propuesta no sustituyen la ejecución. El lienzo admite arrastre y redimensionamiento de sus tipos de capa, pero no edición de nodos Bézier ni sincronización automática con bibliotecas de diseño externas.
 - El sandbox del iframe puede impedir autenticación o integración de una app externa; ábrela en el navegador compartido para validarla.
 - `craft_review` tiene visibilidad `app` en MCP Apps. Su restricción al usuario depende del host; un cliente MCP que ignore esa visibilidad no establece una frontera de autenticación entre humano y agente. No permitas al agente aprobar por la persona.
 - No se promete soporte completo de todos los iframes internos, controles canvas o páginas externas. Los refs actuales cubren elementos del documento principal; los selectores avanzados y nuevos adaptadores pueden ampliar esa superficie.

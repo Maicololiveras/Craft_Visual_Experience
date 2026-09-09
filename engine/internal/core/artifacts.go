@@ -18,6 +18,18 @@ import (
 )
 
 type ElementProperties struct {
+	X          *int    `json:"x,omitempty"`
+	Y          *int    `json:"y,omitempty"`
+	Width      *int    `json:"width,omitempty"`
+	Height     *int    `json:"height,omitempty"`
+	Color      *string `json:"color,omitempty"`
+	Background *string `json:"background,omitempty"`
+	FontFamily *string `json:"fontFamily,omitempty"`
+	FontWeight *int    `json:"fontWeight,omitempty"`
+	Opacity    *int    `json:"opacity,omitempty"`
+	Order      *int    `json:"order,omitempty"`
+	Locked     *bool   `json:"locked,omitempty"`
+
 	Text     *string `json:"text,omitempty"`
 	Hidden   *bool   `json:"hidden,omitempty"`
 	FontSize *int    `json:"fontSize,omitempty"`
@@ -30,17 +42,49 @@ type ElementChange struct {
 	Properties ElementProperties `json:"properties"`
 }
 type EditRequest struct {
-	Revision    string          `json:"revision"`
-	DirectionID string          `json:"directionId"`
-	Changes     []ElementChange `json:"changes"`
+	Revision    string           `json:"revision"`
+	DirectionID string           `json:"directionId"`
+	Changes     []ElementChange  `json:"changes"`
+	Operations  []SceneOperation `json:"operations,omitempty"`
 }
 
 var elementID = regexp.MustCompile(`^(headline|description|primary|item-[0-7]|field-([0-9]|1[01]))$`)
 var artifactID = regexp.MustCompile(`^[a-f0-9]{24}$`)
 
 func validateProperties(id string, p ElementProperties) error {
-	if !elementID.MatchString(id) {
+	if !elementID.MatchString(id) && !safeID.MatchString(id) {
 		return errors.New("element is not editable")
+	}
+	for _, v := range []*int{p.X, p.Y} {
+		if v != nil && (*v < -8000 || *v > 8000) {
+			return errors.New("coordinates must be -8000–8000")
+		}
+	}
+	for _, v := range []*int{p.Width, p.Height} {
+		if v != nil && (*v < 1 || *v > 8000) {
+			return errors.New("size must be 1–8000")
+		}
+	}
+	for _, v := range []*string{p.Color, p.Background} {
+		if v != nil && *v != "" && !safeColor.MatchString(*v) {
+			return errors.New("colors must be six-digit hex")
+		}
+	}
+	if p.Opacity != nil && (*p.Opacity < 0 || *p.Opacity > 100) {
+		return errors.New("opacity must be 0–100")
+	}
+	if p.Order != nil && (*p.Order < -1000 || *p.Order > 1000) {
+		return errors.New("order must be -1000–1000")
+	}
+	if p.FontWeight != nil && (*p.FontWeight < 100 || *p.FontWeight > 900) {
+		return errors.New("font weight must be 100–900")
+	}
+	if p.FontFamily != nil {
+		switch *p.FontFamily {
+		case "serif", "sans-serif", "monospace", "Georgia", "Arial", "Verdana", "Trebuchet MS":
+		default:
+			return errors.New("unsupported local font")
+		}
 	}
 	if p.Text != nil && len(*p.Text) > 4000 {
 		return errors.New("text exceeds 4000 bytes")
@@ -56,6 +100,40 @@ func validateProperties(id string, p ElementProperties) error {
 	return nil
 }
 func mergeProperties(old, patch ElementProperties) ElementProperties {
+	if patch.X != nil {
+		old.X = patch.X
+	}
+	if patch.Y != nil {
+		old.Y = patch.Y
+	}
+	if patch.Width != nil {
+		old.Width = patch.Width
+	}
+	if patch.Height != nil {
+		old.Height = patch.Height
+	}
+	if patch.Color != nil {
+		old.Color = patch.Color
+	}
+	if patch.Background != nil {
+		old.Background = patch.Background
+	}
+	if patch.FontFamily != nil {
+		old.FontFamily = patch.FontFamily
+	}
+	if patch.FontWeight != nil {
+		old.FontWeight = patch.FontWeight
+	}
+	if patch.Opacity != nil {
+		old.Opacity = patch.Opacity
+	}
+	if patch.Order != nil {
+		old.Order = patch.Order
+	}
+	if patch.Locked != nil {
+		old.Locked = patch.Locked
+	}
+
 	if patch.Text != nil {
 		old.Text = patch.Text
 	}
@@ -81,7 +159,7 @@ func editableWorkflow(root, revision string) (Workflow, error) {
 	if revision != fmt.Sprintf("r%d", w.Revision) {
 		return w, errors.New("stale revision; refresh Studio")
 	}
-	if w.Stage != StageReviewing {
+	if w.Stage != StageReviewing && w.Stage != StageDirectionsReady && w.Stage != StageChangesRequested {
 		return w, errors.New("manual edits require an active review; finish pending feedback first")
 	}
 	var drafts struct {
@@ -108,45 +186,18 @@ func EditDesign(root, specPath, baseURL string) (Workflow, error) {
 	if err != nil {
 		return w, err
 	}
-	if w.SelectedDirection != req.DirectionID || len(req.Changes) == 0 || len(req.Changes) > 24 {
+	if w.Stage == StageDirectionsReady {
+		return editProposal(root, req, baseURL, w)
+	}
+	if w.SelectedDirection != req.DirectionID || len(req.Changes)+len(req.Operations) == 0 || len(req.Changes)+len(req.Operations) > 24 {
 		return w, errors.New("selected direction and 1–24 changes required")
 	}
 	var screens ScreensSpec
 	if err = readJSON(filepath.Join(root, ".codegraft", "screen-spec.json"), &screens); err != nil {
 		return w, err
 	}
-	for _, change := range req.Changes {
-		if err = validateProperties(change.ElementID, change.Properties); err != nil {
-			return w, err
-		}
-		found := false
-		for i := range screens.Screens {
-			screen := &screens.Screens[i]
-			if screen.ID == change.ViewID {
-				found = true
-				if strings.HasPrefix(change.ElementID, "item-") {
-					var n int
-					fmt.Sscanf(change.ElementID, "item-%d", &n)
-					if n >= len(screen.Items) {
-						return w, errors.New("item no longer exists")
-					}
-				}
-				if strings.HasPrefix(change.ElementID, "field-") {
-					var n int
-					fmt.Sscanf(change.ElementID, "field-%d", &n)
-					if n >= len(screen.Fields) && !(n == 0 && len(screen.Fields) == 0) {
-						return w, errors.New("field no longer exists")
-					}
-				}
-				if screen.Elements == nil {
-					screen.Elements = map[string]ElementProperties{}
-				}
-				screen.Elements[change.ElementID] = mergeProperties(screen.Elements[change.ElementID], change.Properties)
-			}
-		}
-		if !found {
-			return w, errors.New("unknown view")
-		}
+	if err = applySceneEdits(&screens, req); err != nil {
+		return w, err
 	}
 	// Archive the source revision even when upgrading an older project.
 	if _, err = ArchiveDesign(root); err != nil {
@@ -157,11 +208,18 @@ func EditDesign(root, specPath, baseURL string) (Workflow, error) {
 		return w, err
 	}
 	defer os.Remove(temp)
-	next, err := RenderScreens(root, temp, baseURL)
+	next, err := renderScreens(root, temp, baseURL, false)
 	if err != nil {
 		return next, err
 	}
-	_, err = persistEvent(root, map[string]any{"id": ID(), "kind": "design.edited", "projectId": w.ProjectID, "revision": fmt.Sprintf("r%d", next.Revision), "previousRevision": req.Revision, "directionId": w.SelectedDirection, "author": "user", "changes": req.Changes})
+	if w.Stage == StageChangesRequested {
+		next.Stage = w.Stage
+		next.PendingComments = w.PendingComments
+		if err = saveWorkflow(root, next); err != nil {
+			return next, err
+		}
+	}
+	_, err = persistEvent(root, map[string]any{"id": ID(), "kind": "design.edited", "projectId": w.ProjectID, "revision": fmt.Sprintf("r%d", next.Revision), "previousRevision": req.Revision, "directionId": w.SelectedDirection, "author": "user", "changes": req.Changes, "operations": req.Operations})
 	return next, err
 }
 
@@ -221,6 +279,9 @@ func ArchiveDesign(root string) (Artifact, error) {
 	}
 	preview := renderDirection(design, direction, index)
 	first := ScreenSpec{ID: "home", Title: design.Title, Headline: design.Summary, Primary: design.PrimaryAction, Items: design.Features}
+	if direction.Proposal != nil {
+		first = *direction.Proposal
+	}
 	if len(screens.Screens) > 0 {
 		first = screens.Screens[0]
 		preview = renderScreen(design, direction, first, 0)
@@ -232,7 +293,17 @@ func ArchiveDesign(root string) (Artifact, error) {
 	if design.Platform != "tui" {
 		views := screens.Screens
 		if len(views) == 0 {
-			views = []ScreenSpec{first}
+			for _, d := range design.Directions {
+				if d.Proposal != nil {
+					p := *d.Proposal
+					p.ID = d.ID
+					views = append(views, p)
+				}
+			}
+			if len(views) == 0 {
+				views = []ScreenSpec{first}
+			}
+			first = views[0]
 		}
 		artifact.HTML = relative + "/index.html"
 		if err = atomicWrite(filepath.Join(dir, "index.html"), []byte(renderPrototypeBundle(design, direction, first, views))); err != nil {
@@ -280,6 +351,23 @@ func RestoreArtifact(root, id, revision, baseURL string) (Workflow, error) {
 	a, err := GetArtifact(root, id)
 	if err != nil {
 		return w, err
+	}
+	if w.Stage == StageDirectionsReady && a.ProjectID == w.ProjectID && a.DirectionID == "" && len(a.Screens.Screens) == 0 {
+		if _, err = ArchiveDesign(root); err != nil {
+			return w, err
+		}
+		a.Design.BaseRevision = revision
+		temp := filepath.Join(root, ".codegraft", ".restore-"+ID()+".json")
+		if err = AtomicJSON(temp, a.Design); err != nil {
+			return w, err
+		}
+		defer os.Remove(temp)
+		next, e := shape(root, temp, baseURL, false)
+		if e != nil {
+			return next, e
+		}
+		_, e = persistEvent(root, map[string]any{"id": ID(), "kind": "design.restored", "projectId": w.ProjectID, "revision": fmt.Sprintf("r%d", next.Revision), "previousRevision": revision, "artifactId": id, "author": "user"})
+		return next, e
 	}
 	if a.ProjectID != w.ProjectID || a.DirectionID != w.SelectedDirection || len(a.Screens.Screens) == 0 {
 		return w, errors.New("restore a screen revision from the same project and direction")
@@ -505,7 +593,29 @@ func effectiveScreenContent(screen ScreenSpec) ScreenSpec {
 
 // Preserve omitted properties without making the agent repeat the entire inspector state.
 // Indexed controls need an explicit decision when the underlying list changes.
+func hasManualEdits(s ScreenSpec) bool {
+	if len(s.Elements) > 0 {
+		return true
+	}
+	if s.Scene != nil {
+		for _, n := range s.Scene.Nodes {
+			if n.Manual {
+				return true
+			}
+		}
+	}
+	return false
+}
 func preserveScreenEdits(previous ScreensSpec, next *ScreensSpec) error {
+	present := map[string]bool{}
+	for _, s := range next.Screens {
+		present[s.ID] = true
+	}
+	for _, s := range previous.Screens {
+		if !present[s.ID] && hasManualEdits(s) {
+			return fmt.Errorf("screen %s contains manual edits; keep its stable ID or explicitly reset it before removal", s.ID)
+		}
+	}
 	old := map[string]ScreenSpec{}
 	for _, screen := range previous.Screens {
 		old[screen.ID] = screen
@@ -519,10 +629,13 @@ func preserveScreenEdits(previous ScreensSpec, next *ScreensSpec) error {
 		if !ok || screen.ResetElements {
 			continue
 		}
+		if err := preserveScene(prior, screen); err != nil {
+			return err
+		}
 		for id, props := range prior.Elements {
 			patch, explicit := screen.Elements[id]
 			for _, prefix := range []string{"item-", "field-"} {
-				if !strings.HasPrefix(id, prefix) {
+				if prior.Scene != nil || !strings.HasPrefix(id, prefix) {
 					continue
 				}
 				var n int
@@ -544,7 +657,7 @@ func preserveScreenEdits(previous ScreensSpec, next *ScreensSpec) error {
 			if screen.Elements == nil {
 				screen.Elements = map[string]ElementProperties{}
 			}
-			screen.Elements[id] = mergeProperties(props, patch)
+			screen.Elements[id] = mergeProperties(patch, props)
 		}
 	}
 	return nil

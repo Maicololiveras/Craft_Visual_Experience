@@ -21,7 +21,7 @@ jobs:
       - run: xvfb-run -a node --test tests/mcp-browser-e2e.cjs tests/mcp-embedded-flow.cjs
         env:
           CRAFT_TEST_HEADED: '1'
-      - run: node --test tests/open-design-flow.cjs tests/design-editor-flow.cjs tests/artwork-flow.cjs
+      - run: node --test tests/open-design-flow.cjs tests/design-editor-flow.cjs tests/artwork-flow.cjs tests/canvas-flow.cjs
         env:
           CRAFT_TEST_BROWSER: '1'
       - uses: actions/upload-artifact@v4
@@ -75,7 +75,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/open-design-flow.cjs tests/design-editor-flow.cjs tests/artwork-flow.cjs
+      - run: node --test tests/open-design-flow.cjs tests/design-editor-flow.cjs tests/artwork-flow.cjs tests/canvas-flow.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: codegraft-${{ runner.os }}

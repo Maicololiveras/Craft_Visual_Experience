@@ -137,6 +137,10 @@ func ApplyReviewEvent(root, kind, direction string, comments int) error {
 	case "direction.selected":
 		_, err = SelectDirection(root, direction)
 	case "feedback.submitted":
+		if w.Stage == StageDirectionsReady {
+			_, err = advance(root, []Stage{StageDirectionsReady}, StageDirectionsReady, kind, func(w *Workflow) { w.PendingComments = comments })
+			return err
+		}
 		_, err = advance(root, []Stage{StageReviewing, StageChangesRequested}, StageChangesRequested, kind, func(w *Workflow) { w.PendingComments = comments })
 	case "design.approved":
 		if comments != 0 {
@@ -170,7 +174,7 @@ func ValidateReviewEvent(root, kind, direction string, comments int) error {
 			return errors.New("workflow stage does not allow direction selection")
 		}
 	case "feedback.submitted":
-		if w.Stage != StageReviewing && w.Stage != StageChangesRequested {
+		if w.Stage != StageReviewing && w.Stage != StageChangesRequested && w.Stage != StageDirectionsReady {
 			return errors.New("workflow stage does not allow feedback")
 		}
 	case "design.approved":

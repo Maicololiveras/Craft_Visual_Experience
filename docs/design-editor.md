@@ -1,6 +1,6 @@
-# Edición y biblioteca · v1.6.1
+# Edición, lienzo y biblioteca · v1.8.0
 
-Craft ofrece un flujo abierto de propuestas, revisión y paso a código. Su licencia MIT y el protocolo MCP permiten usar distintos agentes; no requiere Claude ni una API de imágenes para generar sus plantillas. El editor tiene controles acotados, no es un lienzo de diseño arbitrario.
+Craft ofrece un flujo abierto de propuestas, revisión y paso a código. Su licencia MIT y el protocolo MCP permiten usar distintos agentes; no requiere Claude ni una API de imágenes para generar sus plantillas. El editor usa un documento abierto de capas (`scene`) que el binario convierte en HTML/CSS y SVG. Soporta grupos, texto, rectángulos, elipses, imágenes, botones y entradas. No importa automáticamente archivos Figma ni convierte capturas en capas.
 
 ## Empezar y continuar
 
@@ -10,21 +10,27 @@ Para un proyecto existente, el agente inspecciona primero sus componentes, rutas
 
 ## Editar junto al agente
 
-1. Abre una vista en Studio y pulsa **Editar propiedades**.
-2. Señala un elemento o selecciónalo en el inspector. Puedes cambiar texto, tamaño de letra, espaciado, radio y ocultarlo. El selector permite recuperar elementos ocultos.
-3. La previsualización cambia inmediatamente en el navegador. **Guardar cambios** persiste una nueva revisión; **Descartar** vuelve a la guardada. Esas operaciones no invocan al modelo.
-4. Alterna a **Interactuar** para probar controles o a **Comentar** para pedir cambios al agente. Envía o descarta los borradores antes de guardar propiedades.
-5. El agente recibe `design.edited` o `design.restored`; debe conservar esos cambios y revisar el prototipo. Ninguno de esos eventos autoriza producción. **Aprobar y seguir** sigue siendo una decisión humana.
+1. En una propuesta, pulsa **Editar y comentar** antes de elegir, o abre una vista después de elegir y pulsa **Editar lienzo**.
+2. Usa la jerarquía para seleccionar capas y grupos, incluidos los ocultos. Arrastra para mover y usa la esquina azul o ancho/alto para redimensionar. Las coordenadas son relativas al grupo; Alt elimina el ajuste a la cuadrícula. Flechas mueven 1 px, Shift + flechas 10 px.
+3. Doble clic edita texto directamente; Ctrl/Cmd + Enter confirma y Escape cancela. El inspector permite cambiar tipografía, color, fondo, posición, dimensiones, opacidad, orden, espacio, radio, visibilidad y bloqueo de posición.
+4. **+ Texto**, **+ Forma**, **+ Grupo** y **+ Imagen** crean capas guardadas. Si seleccionas un grupo se añaden dentro de él. Para imágenes elige una referencia importada/generada; desde un panel MCP sin subida nativa abre Studio local para importar.
+5. Edita varias capas y pulsa **Guardar cambios** para crear una revisión. **Descartar** vuelve a la guardada. Las capas añadidas se guardan inmediatamente; pueden ocultarse desde el inspector. Edición, zoom y renderizado no invocan al modelo. La navegación entre vistas requiere guardar o descartar cambios pendientes.
+6. **Comentar** permite anclar una petición; **Guardar borrador** no inicia una inferencia. **Enviar comentarios** publica el evento para el agente activo. Envía o descarta los borradores antes de guardar cambios manuales. Studio comprueba nuevas revisiones cada dos segundos, también dentro de MCP Apps.
+7. **Elegir esta propuesta** pasa al mapa completo de pantallas. **Aprobar y seguir** solo se habilita en la revisión de esas vistas. `design.edited` y `design.restored` nunca autorizan producción por sí solos.
 
-Los cambios llevan revisión, dirección, vista y elemento. Una revisión antigua se rechaza. Solo se edita durante una revisión activa; termina el ciclo de comentarios pendiente antes de editar. El HTML es la referencia de estilos; las tarjetas SVG resumen el contenido y no reproducen cada propiedad de píxel. Para una imagen fiel usa PNG.
+En un host Pi, el listener entrega los eventos al agente. En otros hosts, el agente debe consumir `craft_project feedback` con cursor. La interfaz muestra las modificaciones cuando ese agente regenera la especificación; no hay un modelo ejecutándose dentro del navegador. Un host debe conservar los metadatos MCP de la app para mostrar las capas y los recursos; Studio local ofrece el mismo editor.
+
+Las vistas antiguas sin `scene` mantienen el inspector limitado de texto/tamaño/espacio/radio/visibilidad. Para nuevas composiciones, el agente debe enviar `scene` en cada propuesta y pantalla; consulta el [contrato y criterios de diseño](../skills/craft-visual-experience/references/canvas.md).
 
 TUI conserva su salida ANSI y su previsualización nativa de terminal. Los controles de propiedades de píxel son exclusivos de HTML: el motor rechaza aplicarlos a TUI. Sus cambios se realizan sobre el contenido de la especificación y se validan en terminal. Chromium no valida WPF, UIKit ni Android nativo.
 
 ### Continuidad al regenerar
 
-Desde 1.6.1, `craft_design screens` conserva las propiedades existentes por ID de vista y elemento, y combina las propiedades que el agente envía. No es necesario repetir todo el estado del inspector. Envía `baseRevision` en la especificación para rechazar trabajo sobre una revisión obsoleta. Para reemplazar deliberadamente todas las propiedades de una vista usa `resetElements: true` en esa vista; el indicador se consume y no se arrastra a revisiones posteriores.
+`shape` conserva ediciones durante las propuestas; `screens` lo hace después de elegir. Las propiedades manuales tienen prioridad sobre valores nuevos del agente, los nodos añadidos a mano sobreviven y no se puede eliminar silenciosamente una vista editada. El primer screen hereda las ediciones de la propuesta elegida, por lo que debe representar esa misma pantalla. Los IDs y tipos estables hacen posible esta continuidad.
 
-Si cambia el contenido base de una fila o campo con propiedades editadas, se exige una asignación explícita de sus propiedades; si se elimina ese control, usa el reinicio de propiedades para esa vista y conserva explícitamente las restantes. Esto evita trasladar silenciosamente un ajuste a otro elemento. Recuperar una versión desde Biblioteca sigue restaurando exactamente sus propiedades.
+Envía `baseRevision` actual al regenerar. Una revisión obsoleta se rechaza. Si llega una revisión mientras tienes cambios sin guardar, Studio los conserva visibles y permite aplicarlos sobre ella al guardar cuando las capas siguen existiendo con el mismo tipo; los conflictos incompatibles se muestran sin descartar tus valores.
+
+`resetElements: true` reemplaza deliberadamente las propiedades de una vista: el agente solo debe usarlo ante una petición humana explícita, preservando los demás ajustes. El indicador se consume. Restaurar una versión desde Biblioteca recupera su estado como revisión nueva.
 
 ## Referencias visuales
 
@@ -40,7 +46,7 @@ El agente decide qué estructura o estilo aplicar y registra los IDs en `design.
 
 ## Biblioteca y exportaciones
 
-`shape` y `screens` archivan automáticamente la especificación y sus recursos; editar también archiva la versión anterior. **Biblioteca** abre versiones y recupera una de la misma dirección como revisión nueva. Nunca retrocede la aprobación ni elimina versiones anteriores. Las alternativas iniciales se conservan como especificación de las tres direcciones con una previsualización de la primera; recuperar vistas requiere un artefacto posterior a la selección.
+`shape` y `screens` archivan automáticamente la especificación y sus recursos; editar también archiva la versión anterior. **Biblioteca** abre versiones y recupera una de la misma dirección como revisión nueva. Nunca retrocede la aprobación ni elimina versiones anteriores. Las alternativas iniciales conservan las tres escenas y un HTML navegable entre propuestas, con una previsualización SVG de la primera. Pueden recuperarse mientras el proyecto sigue en propuestas; las vistas completas se recuperan dentro de la misma dirección durante revisión.
 
 Cada versión web ofrece los botones **HTML**, **SVG**, **PNG**, **PDF** y **JSON** en **Biblioteca**; las versiones TUI ofrecen **ANSI**, **JSON** y **SVG**. Pulsa el formato para preparar la descarga. En hosts MCP embebidos, usa después el enlace **Descargar**.
 
@@ -48,7 +54,7 @@ Cada versión web ofrece los botones **HTML**, **SVG**, **PNG**, **PDF** y **JSO
 |---|---|
 | HTML | Archivo autónomo, con todas las vistas navegables y datos locales de ejemplo. No incluye backend. |
 | JSON | Especificaciones de diseño y pantallas, con propiedades manuales. |
-| SVG | Resumen vectorial de la primera vista. |
+| SVG | Primera escena con grupos, textos y formas vectoriales editables; los documentos antiguos sin escena siguen exportando un resumen. El ajuste de texto es aproximado: usa PNG si necesitas la apariencia de Chromium. |
 | PNG | Captura fiel de una vista; necesita Playwright y Chromium. |
 | PDF | Impresión A4 de una vista; necesita Playwright y Chromium. |
 | ANSI | Previsualización de terminal para TUI. |
@@ -68,7 +74,8 @@ Estas llamadas corresponden a `craft_assets`. La edición y recuperación humana
 - `.codegraft/artifacts/`: manifiestos inmutables por contenido y revisión.
 - `.codegraft/cards/library/`: HTML, JSON, resúmenes y exportaciones.
 - `.codegraft/references/` y `cards/references/`: metadatos e imágenes importadas.
-- `.codegraft/screen-spec.json`: especificación actual y `elements` por vista.
+- `.codegraft/design-spec.json`: propuestas actuales con sus escenas y propiedades manuales.
+- `.codegraft/screen-spec.json`: mapa de vistas con `scene` y `elements` por vista.
 - `.codegraft/IMPLEMENTATION.md`: contrato posterior a aprobación, con snapshot de pantallas, propiedades y referencias para el stack elegido.
 
 Para transportar la biblioteca, conserva ambos directorios de manifiestos y recursos; los artefactos siguen siendo archivos abiertos. Los recursos pertenecen al proyecto local, no a un servicio de almacenamiento externo. El contrato exige contrastar fuentes oficiales del stack y validar la app real: el prototipo no convierte automáticamente cualquier diseño en producción.
@@ -77,4 +84,4 @@ El binario genera y versiona; el navegador edita y previsualiza; el modelo inter
 
 ## Verificación
 
-`npm run test:flow` recorre generación, selección, revisión, edición, recuperación y exportación HTML con el binario compilado. Con `CRAFT_TEST_BROWSER=1` también verifica la edición real en Chromium, importación desde Studio, navegación HTML sin servidor, PNG, PDF y caché. CI ejecuta los contratos Go/Node en Linux, Windows y macOS; la prueba visual se ejecuta en Chromium sobre Linux.
+`npm run test:flow` recorre generación, selección, revisión, edición, recuperación y exportación HTML con el binario compilado. `tests/canvas-flow.cjs` comprueba propuestas editables, jerarquía, movimiento, redimensionamiento, comentarios, persistencia frente al agente y navegación entre escenas tanto localmente como en un iframe MCP sin acceso a localhost. Con `CRAFT_TEST_BROWSER=1` también verifica la edición real en Chromium, importación desde Studio, navegación HTML sin servidor, PNG, PDF y caché. CI ejecuta los contratos Go/Node en Linux, Windows y macOS; la prueba visual se ejecuta en Chromium sobre Linux.

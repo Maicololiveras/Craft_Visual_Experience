@@ -15,6 +15,7 @@ import (
 )
 
 type DesignSpec struct {
+	BaseRevision  string   `json:"baseRevision,omitempty"`
 	Artwork       *Artwork `json:"artwork,omitempty"`
 	artworkData   map[string]string
 	ReferenceIDs  []string        `json:"referenceIds,omitempty"`
@@ -36,12 +37,13 @@ type Brand struct {
 }
 
 type DirectionSpec struct {
-	Artwork     *Artwork `json:"artwork,omitempty"`
-	ID          string   `json:"id"`
-	Title       string   `json:"title"`
-	Description string   `json:"description"`
-	Tradeoff    string   `json:"tradeoff"`
-	Archetype   string   `json:"archetype"`
+	Proposal    *ScreenSpec `json:"proposal,omitempty"`
+	Artwork     *Artwork    `json:"artwork,omitempty"`
+	ID          string      `json:"id"`
+	Title       string      `json:"title"`
+	Description string      `json:"description"`
+	Tradeoff    string      `json:"tradeoff"`
+	Archetype   string      `json:"archetype"`
 }
 
 type ScreensSpec struct {
@@ -52,6 +54,7 @@ type ScreensSpec struct {
 }
 
 type ScreenSpec struct {
+	Scene         *Scene                       `json:"scene,omitempty"`
 	Artwork       *Artwork                     `json:"artwork,omitempty"`
 	ResetElements bool                         `json:"resetElements,omitempty"`
 	Elements      map[string]ElementProperties `json:"elements,omitempty"`
@@ -132,6 +135,9 @@ func validateDesign(s DesignSpec) error {
 }
 
 func Shape(root, specPath, baseURL string) (Workflow, error) {
+	return shape(root, specPath, baseURL, true)
+}
+func shape(root, specPath, baseURL string, preserve bool) (Workflow, error) {
 	var spec DesignSpec
 	if err := readJSON(specPath, &spec); err != nil {
 		return Workflow{}, err
@@ -142,6 +148,72 @@ func Shape(root, specPath, baseURL string) (Workflow, error) {
 	if spec.Brand.Accent == "" {
 		spec.Brand.Accent = "#D96C47"
 	}
+	for i := range spec.Directions {
+		if spec.Platform != "tui" && spec.Directions[i].Proposal == nil {
+			p := defaultProposal(spec, spec.Directions[i])
+			spec.Directions[i].Proposal = &p
+		}
+	}
+	w, loadErr := LoadWorkflow(root)
+	updating := loadErr == nil && w.ProjectID == spec.ProjectID && w.Stage == StageDirectionsReady
+	if loadErr == nil && w.ProjectID == spec.ProjectID && w.Stage != StageDiscovered && !updating {
+		return w, errors.New("direction already selected; iterate screens instead of resetting the project")
+	}
+	if spec.BaseRevision != "" && (!updating || spec.BaseRevision != fmt.Sprintf("r%d", w.Revision)) {
+		return w, errors.New("stale baseRevision; refresh design specification")
+	}
+	if updating && preserve {
+		var old DesignSpec
+		if err := readJSON(filepath.Join(root, ".codegraft", "design-spec.json"), &old); err != nil {
+			return w, err
+		}
+		for _, d := range old.Directions {
+			found := false
+			for _, n := range spec.Directions {
+				if n.ID == d.ID {
+					found = true
+				}
+			}
+			if !found && d.Proposal != nil && hasManualEdits(*d.Proposal) {
+				return w, errors.New("cannot remove a manually edited direction")
+			}
+		}
+		for i := range spec.Directions {
+			for _, d := range old.Directions {
+				if d.ID == spec.Directions[i].ID && d.Proposal != nil && spec.Directions[i].Proposal != nil {
+					before := ScreensSpec{Screens: []ScreenSpec{*d.Proposal}}
+					after := ScreensSpec{Screens: []ScreenSpec{*spec.Directions[i].Proposal}}
+					if err := preserveScreenEdits(before, &after); err != nil {
+						return w, err
+					}
+					spec.Directions[i].Proposal = &after.Screens[0]
+				}
+			}
+		}
+	}
+	for i := range spec.Directions {
+		d := &spec.Directions[i]
+		if d.Proposal != nil {
+			if d.Proposal.ID != "proposal" {
+				return w, errors.New("direction proposal ID must be proposal")
+			}
+			d.Proposal.ResetElements = false
+			if d.Proposal.Scene != nil {
+				for _, n := range d.Proposal.Scene.Nodes {
+					if n.Target != "" && n.Target != "proposal" {
+						return w, errors.New("proposal targets must reference proposal")
+					}
+				}
+			}
+			if spec.Platform == "tui" && d.Proposal.Scene != nil {
+				return w, errors.New("TUI uses terminal content, not a graphical scene")
+			}
+			if err := validateScene(d.Proposal.Scene, d.Proposal.Elements); err != nil {
+				return w, err
+			}
+		}
+	}
+	spec.BaseRevision = ""
 	if err := validateDesign(spec); err != nil {
 		return Workflow{}, err
 	}
@@ -163,7 +235,10 @@ func Shape(root, specPath, baseURL string) (Workflow, error) {
 			return Workflow{}, err
 		}
 		if spec.Platform != "tui" {
-			first := ScreenSpec{ID: "home", Title: spec.Title, Headline: spec.Summary, Primary: spec.PrimaryAction, Items: spec.Features, States: []string{"default", "empty", "error", "success"}}
+			first := ScreenSpec{ID: "proposal", Title: spec.Title, Headline: spec.Summary, Primary: spec.PrimaryAction, Items: spec.Features, States: []string{"default", "empty", "error", "success"}}
+			if d.Proposal != nil {
+				first = *d.Proposal
+			}
 			if err := atomicWrite(filepath.Join(dir, d.ID+".html"), []byte(renderPrototype(spec, d, first, []ScreenSpec{first}, true))); err != nil {
 				return Workflow{}, err
 			}
@@ -177,14 +252,23 @@ func Shape(root, specPath, baseURL string) (Workflow, error) {
 	if err := AtomicJSON(filepath.Join(root, ".codegraft", "design-spec.json"), spec); err != nil {
 		return Workflow{}, err
 	}
-	session := map[string]any{"schema": "craft.review.v2", "projectId": spec.ProjectID, "title": spec.Title, "revision": "r1", "mode": spec.Mode, "platform": spec.Platform, "directions": directions}
+	revision := 1
+	if updating {
+		revision = w.Revision + 1
+	}
+	session := map[string]any{"schema": "craft.review.v2", "projectId": spec.ProjectID, "title": spec.Title, "revision": fmt.Sprintf("r%d", revision), "mode": spec.Mode, "platform": spec.Platform, "directions": directions}
 	if err := AtomicJSON(filepath.Join(root, ".craft", "session.json"), session); err != nil {
 		return Workflow{}, err
 	}
-	w, err := NewWorkflow(root, spec.ProjectID, spec.Mode, spec.Platform)
-	if err != nil {
-		return w, err
+	var err error
+	if !updating {
+		w, err = NewWorkflow(root, spec.ProjectID, spec.Mode, spec.Platform)
+		if err != nil {
+			return w, err
+		}
 	}
+	w.Revision = revision
+	w.PendingComments = 0
 	w.Stage = StageDirectionsReady
 	w.record("directions.rendered")
 	if err := saveWorkflow(root, w); err != nil {
@@ -238,6 +322,19 @@ func renderScreens(root, specPath, baseURL string, preserveEdits bool) (Workflow
 			return w, err
 		}
 	}
+	if preserveEdits && w.Stage == StageDirectionSelected && len(screens.Screens) > 0 {
+		for _, d := range design.Directions {
+			if d.ID == w.SelectedDirection && d.Proposal != nil && hasManualEdits(*d.Proposal) {
+				prior := *d.Proposal
+				prior.ID = screens.Screens[0].ID
+				next := ScreensSpec{Screens: []ScreenSpec{screens.Screens[0]}}
+				if err = preserveScreenEdits(ScreensSpec{Screens: []ScreenSpec{prior}}, &next); err != nil {
+					return w, err
+				}
+				screens.Screens[0] = next.Screens[0]
+			}
+		}
+	}
 	screens.BaseRevision = ""
 	for i := range screens.Screens {
 		screens.Screens[i].ResetElements = false
@@ -247,6 +344,12 @@ func renderScreens(root, specPath, baseURL string, preserveEdits bool) (Workflow
 	}
 	seen := map[string]bool{}
 	for _, screen := range screens.Screens {
+		if err := validateScene(screen.Scene, screen.Elements); err != nil {
+			return w, err
+		}
+		if design.Platform == "tui" && screen.Scene != nil {
+			return w, errors.New("TUI requires native terminal content")
+		}
 		if !safeID.MatchString(screen.ID) || seen[screen.ID] || screen.Title == "" || len(screen.Items) > 8 || len(screen.States) > 8 || len(screen.Fields) > 12 {
 			return w, errors.New("invalid or duplicate screen")
 		}
@@ -261,6 +364,13 @@ func renderScreens(root, specPath, baseURL string, preserveEdits bool) (Workflow
 		seen[screen.ID] = true
 	}
 	for _, screen := range screens.Screens {
+		if screen.Scene != nil {
+			for _, n := range screen.Scene.Nodes {
+				if n.Target != "" && !seen[n.Target] {
+					return w, errors.New("scene target must reference an existing screen")
+				}
+			}
+		}
 		if screen.Next != "" && !seen[screen.Next] {
 			return w, errors.New("screen next must reference an existing screen")
 		}
@@ -357,6 +467,9 @@ func renderScreens(root, specPath, baseURL string, preserveEdits bool) (Workflow
 func xml(v string) string { return html.EscapeString(strings.TrimSpace(v)) }
 
 func renderDirection(s DesignSpec, d DirectionSpec, index int) string {
+	if d.Proposal != nil && d.Proposal.Scene != nil {
+		return renderSceneSVG(s, *d.Proposal)
+	}
 	if a := activeArtwork(s, d, ScreenSpec{}); a != nil {
 		return renderArtworkSummary(s, d, ScreenSpec{Title: d.Title, Headline: s.Title, Description: s.Summary, Primary: s.PrimaryAction}, a)
 	}
@@ -381,6 +494,9 @@ func renderDirection(s DesignSpec, d DirectionSpec, index int) string {
 }
 
 func renderScreen(s DesignSpec, d DirectionSpec, screen ScreenSpec, index int) string {
+	if screen.Scene != nil {
+		return renderSceneSVG(s, screen)
+	}
 	screen = effectiveScreenContent(screen)
 	if a := activeArtwork(s, d, screen); a != nil {
 		return renderArtworkSummary(s, d, screen, a)

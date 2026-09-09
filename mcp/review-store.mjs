@@ -20,7 +20,7 @@ export class ReviewStore {
   if(!direction)throw Error('Selecciona una dirección');
   const scope=c=>c.projectId===session.projectId&&c.revision===session.revision&&c.directionId===direction.id;
   if(a.action==='comment'){
-   if(!direction.views.some(v=>v.id===a.viewId))throw Error('Vista no registrada');
+   if(!(a.viewId==='proposal'&&direction.url)&&!direction.views.some(v=>v.id===a.viewId))throw Error('Vista no registrada');
    if(typeof a.text!=='string'||!a.text.trim()||a.text.length>4000)throw Error('Comentario inválido');
    if(state.drafts.filter(scope).length>=20)throw Error('Envía los 20 comentarios pendientes');
    const anchor=a.anchor;

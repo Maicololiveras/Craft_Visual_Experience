@@ -1,3 +1,12 @@
+# 1.8.0
+
+- Escenas abiertas de capas renderizadas por el binario a HTML/CSS y SVG: grupos, texto, formas, imágenes, botones e inputs con IDs estables.
+- Studio permite editar y comentar propuestas antes de elegir: jerarquía, arrastre, redimensionamiento, doble clic de texto, inspector, zoom y adición de componentes. El mapa completo sigue requiriendo elección humana; producción requiere aprobación posterior.
+- Regeneraciones con revisión conservan propiedades humanas y nodos añadidos; se rechazan pérdida de vistas editadas y cambios incompatibles de identidad. Las propuestas archivadas pueden recuperarse como nueva revisión.
+- Comentarios de propuestas llegan al agente por eventos; Pi distingue shape/screens. Studio actualiza revisiones sin inferencia y retiene borradores locales de propiedades cuando llega una revisión concurrente.
+- Los árboles editables viajan en metadatos de la app, fuera del contenido del modelo. Se mantienen el transporte de recursos de 1.7.3, la compatibilidad con plantillas antiguas y la salida TUI nativa.
+- Documentación del contrato de escenas, criterios de composición informados por Impeccable y límites reales de fidelidad/exportación. Pruebas Go y recorrido Chromium local/MCP aislado con conservación de ediciones humanas.
+
 # 1.7.3
 
 - Corrige las cards y los prototipos rotos en paneles MCP aislados: los recursos generados se entregan por `craft_review resource` en `_meta`, sin depender de acceso del iframe a localhost ni incluir HTML/base64 en el contenido del modelo.

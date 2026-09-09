@@ -23,9 +23,11 @@ Si faltan decisiones que cambian el diseño, hacer 1–3 preguntas cortas. Si ex
 
 ## Ofrecer opciones y construir
 
+Para propuestas editables, jerarquía de capas, infografías o edición conjunta, leer [canvas.md](references/canvas.md). Componer `scene` por propuesta y por vista; el binario renderiza HTML/SVG y conserva ajustes humanos. La persona puede editar y comentar propuestas antes de elegir.
+
 Cuando la dirección no esté elegida, mostrar 2–3 propuestas del mismo flujo con contenido y tamaño comparables. Cambiar estructura/navegación/densidad de forma significativa, no solo el color. Una tabla comparativa sola no sustituye los bocetos: generar capturas, SVG o Excalidraw comparables antes de pedir la elección visual. Explicar una ventaja y un coste por opción y pedir elección. Si ya existe dirección, aplicarla sin imponer otra selección.
 
-Si las herramientas MCP de Craft están disponibles, usar `craft_project` y `craft_design` para producir los artefactos determinísticos; invocar `craft_studio` para que la persona vea, haga click, elija y comente. La elección y aprobación son humanas: no llamar esas acciones en su nombre. Para una web registrada, usar `craft_browser` al recorrer y validar las rutas autorizadas. Si solo está `codegraft`, usar el pipeline equivalente: escribir un `design.json` compacto, ejecutar `shape`, esperar `direction.selected`, escribir el mapa completo en `screens.json` y ejecutar `screens`. No construir manualmente el HTML/SVG de cada card. Tras comentarios, modificar la especificación y volver a ejecutar `screens`; tras `design.approved`, ejecutar `implementation --stack STACK` antes de tocar producción. Leer [codegraft.md](references/codegraft.md) para contratos y estados.
+Si las herramientas MCP de Craft están disponibles, usar `craft_project` y `craft_design` para producir los artefactos determinísticos; invocar `craft_studio` para que la persona vea, haga click, elija y comente. La elección y aprobación son humanas: no llamar esas acciones en su nombre. Para una web registrada, usar `craft_browser` al recorrer y validar las rutas autorizadas. Si solo está `codegraft`, usar el pipeline equivalente: escribir un `design.json` compacto, ejecutar `shape`, esperar `direction.selected`, escribir el mapa completo en `screens.json` y ejecutar `screens`. No construir manualmente el HTML/SVG de cada card. Tras comentarios, consultar la etapa: en `directions_ready` iterar `shape`; después de la elección iterar `screens`; incluir `baseRevision` actual y preservar IDs y ediciones humanas; tras `design.approved`, ejecutar `implementation --stack STACK` antes de tocar producción. Leer [codegraft.md](references/codegraft.md) para contratos y estados.
 
 Definir tokens semánticos, tipografía, jerarquía y familia de iconos. Derivar las vistas de tareas y estados, no de un número fijo de pantallas. Distinguir vacío, carga, éxito, error recuperable, permisos y selección; hacer visibles los relevantes al flujo. No imponer WEGcode, paleta azul, chat ni barra lateral a productos ajenos.
 
@@ -53,7 +55,7 @@ Reproducir cada fallo, aislar su causa, corregir el alcance mínimo y repetir el
 
 ## Revisión con extensión propia
 
-Si el repositorio incluye Craft Studio, usar su panel de navegador: primero propuestas con previsualizaciones comparables; después de la selección mostrar las vistas de esa dirección. Preparar `.craft/session.json` siguiendo [studio.md](references/studio.md). No abrir directamente la edición ni iniciar producción antes de elegir. Conservar una selección existente salvo que el usuario quiera cambiarla.
+Si el repositorio incluye Craft Studio, usar su panel de navegador: primero propuestas con previsualizaciones comparables; después de la selección mostrar las vistas de esa dirección. Preparar `.craft/session.json` siguiendo [studio.md](references/studio.md). Permitir editar/comentar la propuesta antes de elegir; generar las demás vistas después de la elección. No iniciar producción antes de aprobar las vistas completas. Conservar una selección existente salvo que el usuario quiera cambiarla.
 
 ## Incorporar comentarios
 

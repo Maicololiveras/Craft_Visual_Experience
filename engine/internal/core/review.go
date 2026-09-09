@@ -41,6 +41,7 @@ type View struct {
 	URL         string `json:"url,omitempty"`
 }
 type Direction struct {
+	URL   string `json:"url,omitempty"`
 	ID    string `json:"id"`
 	Title string `json:"title"`
 	Views []View `json:"views"`
@@ -86,6 +87,9 @@ func loadSession(root string) (Session, map[string]any, error) {
 func validView(s Session, direction, view string) bool {
 	for _, d := range s.Directions {
 		if d.ID == direction {
+			if view == "proposal" && d.URL != "" {
+				return true
+			}
 			for _, v := range d.Views {
 				if v.ID == view {
 					return true

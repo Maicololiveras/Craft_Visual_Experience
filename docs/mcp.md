@@ -82,3 +82,9 @@ Si el host elimina `_meta`, prohíbe `srcdoc` o restringe las descargas, usa **A
 La prueba `tests/mcp-embedded-flow.cjs` usa el MCP stdio real y Chromium con `sandbox="allow-scripts allow-forms allow-downloads"`, sin `allow-same-origin`, sin acceso HTTP a los recursos y con CSP restrictiva. Verifica tres cards, exploración, navegación, formularios, edición guardada, biblioteca, descarga SVG y comentarios recibidos por el agente. No sustituye una prueba de cada host o instalación del usuario.
 
 Referencia: [CSP y CORS de MCP Apps](https://apps.extensions.modelcontextprotocol.io/api/documents/csp-and-cors.html).
+
+## Lienzo y actualización de revisiones (1.8)
+
+Las respuestas de Studio entregan `editableScreens` y `editableProposals` por `_meta["craft/editor"]`, exclusivo de la presentación de la app, junto al resumen normal de la sesión. El host debe conservar estos metadatos y los recursos de `_meta["craft/resource"]`. La app consulta cambios cada dos segundos sin inferencia; los cambios manuales se guardan con `craft_review edit`, en lotes de hasta 24 propiedades/componentes, y las adiciones usan `operations:[{op:"add",viewId,node}]`.
+
+El agente no llama a acciones humanas. Consume comentarios con cursor y regenera `shape` mientras la etapa sea `directions_ready`, o `screens` después de elegir, siempre con `baseRevision` actual. El listener de Pi aplica esta distinción; otros hosts deben implementar el consumo de eventos. No se exige un proveedor de IA específico.

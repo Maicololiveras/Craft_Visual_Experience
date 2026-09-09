@@ -206,9 +206,13 @@ func prepareArtwork(root string, design *DesignSpec, screens []ScreenSpec) error
 	placements := []*Artwork{design.Artwork}
 	for _, d := range design.Directions {
 		placements = append(placements, d.Artwork)
+		if d.Proposal != nil {
+			placements = append(placements, sceneArtwork(*d.Proposal)...)
+		}
 	}
 	for _, s := range screens {
 		placements = append(placements, s.Artwork)
+		placements = append(placements, sceneArtwork(s)...)
 	}
 	design.artworkData = map[string]string{}
 	for _, a := range placements {

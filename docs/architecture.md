@@ -31,3 +31,11 @@ Los ejemplos son documentación editable. Los generadores viven en `examples/des
 El renderer HTML está embebido en Go y recibe las mismas especificaciones compactas de dirección/pantallas. `LocalStudio` sirve exclusivamente el árbol generado en loopback y protege las acciones con token y comprobaciones de origen/Host. `ReviewStore` serializa borradores y envíos desde Studio; Go conserva la autoridad sobre las transiciones y la aprobación. Los eventos JSON son el contrato común para agentes distintos de Pi. El navegador es un adaptador Playwright con perfil temporal, observaciones compactas, pestañas y cesión de control; no está acoplado a un proveedor de modelos.
 
 [Módulos, contratos, límites y extensiones](open-design-studio.md). La política MCP Apps de visibilidad app-only depende del host. Las dos interfaces clásicas y Studio leen eventos comunes; para borradores compartidos usa Studio local desde la extensión.
+
+## Escenas editables (1.8)
+
+`engine/internal/core/scene.go` valida un árbol de hasta 240 nodos por vista y renderiza HTML/CSS y SVG. `scene-client.js` se integra en el binario mediante `go:embed`: selección, edición directa, movimiento, tamaño y zoom ocurren en el navegador. `scene` almacena composición y `elements` las propiedades manuales; la fusión prioriza estas últimas y conserva nodos humanos y sus grupos.
+
+`shape` permite regenerar propuestas con revisión; `screens` mantiene el mapa elegido. Studio usa `craft_review edit` para cambios humanos y el agente `craft_design` para regenerar. Las escrituras MCP comparten la transacción de ReviewStore; `baseRevision` detecta resultados obsoletos. Los eventos conservan su revisión original y nunca sustituyen aprobación humana. La CLI directa no comparte el mutex del proceso MCP: no ejecutar escritores paralelos externos sobre el mismo proyecto.
+
+El estado editable del panel viaja en `_meta["craft/editor"]`; HTML/imágenes siguen en `_meta["craft/resource"]`. Se evita enviar árboles o base64 en el contenido visible al modelo cada vez que se abre o actualiza Studio. El agente lee la especificación local o solicita un artefacto concreto cuando necesita editarlo.
