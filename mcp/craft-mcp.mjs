@@ -6,18 +6,20 @@ import {constants} from 'node:fs';
 import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {randomUUID} from 'node:crypto';
+import {BrowserSession,previewOrigins} from '../adapters/browser_session.mjs';
 
 const packageRoot=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const project=await realpath(resolve(process.env.CRAFT_PROJECT||process.cwd()));
 const MAX=800_000;
 const STUDIO_URI='ui://craft-visual-experience/studio.html';
+const browserSession=new BrowserSession(project);
 
 const tools=[
  {name:'craft_studio',description:'Open or refresh the interactive Craft Studio. The human chooses cards, comments and approves inside the rendered UI.',inputSchema:{type:'object',additionalProperties:false,properties:{action:{enum:['open','refresh']}}},_meta:{ui:{resourceUri:STUDIO_URI,visibility:['model','app']}}},
  {name:'craft_review',description:'Persist a human action from Craft Studio.',inputSchema:{type:'object',additionalProperties:false,required:['action'],properties:{action:{enum:['select','comment','submit']},directionId:{type:'string'},viewId:{type:'string'},text:{type:'string',maxLength:4000},kind:{enum:['feedback.submitted','design.approved']},eventId:{type:'string'}}},_meta:{ui:{resourceUri:STUDIO_URI,visibility:['app']}}},
  {name:'craft_project',description:'Inspect the locked project, workflow or review session, and check exact source scope.',inputSchema:{type:'object',additionalProperties:false,required:['action'],properties:{action:{enum:['explore','workflow','session','check_scope']},allow:{type:'array',maxItems:100,items:{type:'string'}}}},annotations:{readOnlyHint:false}},
  {name:'craft_design',description:'Generate deterministic direction/screen cards or an implementation contract. Selection and approval remain human actions in Craft Studio.',inputSchema:{type:'object',additionalProperties:false,required:['action'],properties:{action:{enum:['shape','screens','implementation','stage']},spec:{type:'object'},baseUrl:{type:'string',maxLength:500},stack:{type:'string',maxLength:80},event:{enum:['implementation.started','validation.started','validation.passed']}}}},
- {name:'craft_browser',description:'Navigate registered HTTP prototype views with bounded clicks, fills, keys, assertions and screenshots.',inputSchema:{type:'object',additionalProperties:false,required:['directionId','steps'],properties:{directionId:{type:'string'},viewport:{type:'object',required:['width','height'],properties:{width:{type:'integer',minimum:320,maximum:2560},height:{type:'integer',minimum:320,maximum:1800}}},steps:{type:'array',minItems:1,maxItems:30,items:{type:'object'}}}}},
+ {name:'craft_browser',description:'Open an isolated visible browser, inspect or act on its persistent session, and close it. Default run preserves one-shot headless validation. Only registered HTTP origins; no personal profile.',inputSchema:{type:'object',additionalProperties:false,properties:{action:{enum:['run','open','inspect','act','close']},mode:{enum:['visible','headless']},directionId:{type:'string'},viewId:{type:'string'},viewport:{type:'object',required:['width','height'],properties:{width:{type:'integer',minimum:320,maximum:2560},height:{type:'integer',minimum:320,maximum:1800}}},steps:{type:'array',minItems:1,maxItems:30,items:{type:'object'}}}}},
  {name:'craft_finding',description:'List agent findings or add one observable finding tied to existing evidence and a registered view.',inputSchema:{type:'object',additionalProperties:false,required:['action'],properties:{action:{enum:['list','add']},directionId:{type:'string'},viewId:{type:'string'},text:{type:'string',maxLength:4000},evidence:{type:'string',maxLength:500}}}},
  {name:'craft_compare',description:'Compare equal-size approved and runtime PNG/JPEG captures and persist visual diff evidence.',inputSchema:{type:'object',additionalProperties:false,required:['approved','actual'],properties:{approved:{type:'string',maxLength:1000},actual:{type:'string',maxLength:1000}}}}
 ];
@@ -72,13 +74,17 @@ async function call(name,a={}){
   if(a.action==='implementation')return codegraft(['implementation','--stack',a.stack||'']);
   if(a.action==='stage')return codegraft(['stage','--event',a.event||'']);
  }
- if(name==='craft_browser')return withSpec(a,p=>run(process.execPath,[join(packageRoot,'adapters','browser_review.mjs'),project,p]));
+ if(name==='craft_browser')return browserSession.call(a);
  if(name==='craft_finding')return a.action==='list'?codegraft(['findings']):codegraft(['finding','--direction',a.directionId||'','--view',a.viewId||'','--text',a.text||'','--evidence',a.evidence||'']);
  if(name==='craft_compare')return codegraft(['compare','--approved',inside(a.approved),'--actual',inside(a.actual)]);
  throw Error('unknown tool or action');
 }
 function send(v){process.stdout.write(JSON.stringify(v)+'\n')}
 const lines=createInterface({input:process.stdin,crlfDelay:Infinity});
+let stopping=false;
+async function shutdown(){if(stopping)return;stopping=true;await browserSession.shutdown();lines.close()}
+lines.on('close',()=>{void shutdown()});
+for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{void shutdown().finally(()=>process.exit(0))});
 lines.on('line',async line=>{
  let m;
  try{
@@ -89,7 +95,9 @@ lines.on('line',async line=>{
   if(m.method==='resources/list')return send({jsonrpc:'2.0',id:m.id,result:{resources:[{uri:STUDIO_URI,name:'Craft Visual Studio',description:'Interactive cards, views and comments',mimeType:'text/html;profile=mcp-app'}]}});
   if(m.method==='resources/read'){
    if(m.params?.uri!==STUDIO_URI)throw Error('resource not found');const html=await readFile(join(packageRoot,'mcp','studio.html'),'utf8');
-   return send({jsonrpc:'2.0',id:m.id,result:{contents:[{uri:STUDIO_URI,mimeType:'text/html;profile=mcp-app',text:html,_meta:{ui:{}}}]}});
+   let session={directions:[]};try{session=JSON.parse(await readFile(join(project,'.craft','session.json'),'utf8'))}catch(e){if(e.code!=='ENOENT')throw e}
+   const csp={resourceDomains:previewOrigins(session),connectDomains:[],frameDomains:[]};
+   return send({jsonrpc:'2.0',id:m.id,result:{contents:[{uri:STUDIO_URI,mimeType:'text/html;profile=mcp-app',text:html,_meta:{ui:{csp}}}]}});
   }
   if(m.method==='tools/list')return send({jsonrpc:'2.0',id:m.id,result:{tools}});
   if(m.method==='tools/call'){

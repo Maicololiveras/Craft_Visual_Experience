@@ -28,6 +28,7 @@
     "dist/codegraft-windows-amd64.exe",
     "engine",
     "adapters/browser_review.mjs",
+    "adapters/browser_session.mjs",
     "adapters/screenview_lite.py",
     "scripts/install_native_host.py",
     "scripts/build_native.mjs",

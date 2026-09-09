@@ -24,6 +24,8 @@ Incluye adaptadores acotados para Windows, Android, iOS Simulator y TUI. Su pres
 
 ## Craft Studio: elige, comenta y continúa
 
+El MCP también permite abrir un Chromium dedicado y visible mediante `craft_browser`: el agente conserva la sesión, navega, hace clicks, ajusta el viewport y captura evidencia; tú puedes interactuar en la misma ventana. El modo headless sigue disponible para CI. [Uso y requisitos](docs/mcp.md#navegador-visible-y-persistente).
+
 La extensión propia para **Chrome/Edge** hace visible el flujo completo: compara tres direcciones, revisa todas las vistas de la elegida, permite comentar cada card y congela la revisión antes de construir.
 
 ![Bocetos comparables de las tres propuestas incluidas en Craft Studio](docs/previews/Brisa-directions.svg)

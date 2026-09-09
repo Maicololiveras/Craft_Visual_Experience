@@ -1,5 +1,7 @@
 # 1.4.0
 
+- Corrección de issue #1: handshake `appInfo`, CSP de previews por origen registrado y navegador dedicado visible/persistente con cierre explícito. Prueba con SDK MCP Apps 1.7.2 y Chromium real, incluido modo visible bajo Xvfb en CI.
+
 - Comando portable `npm run build:native` y documentación explícita de requisitos, binarios locales y escucha automática de Pi.
 
 - Servidor MCP instalable para Pi con registro lazy, raíz de proyecto bloqueada y seis herramientas compactas.

@@ -14,7 +14,7 @@ Tras `/reload`, la extensión del paquete registra `craft_browser` de forma lazy
 | `craft_studio` | Muestra cards, vistas, comentarios y aprobación humana mediante MCP Apps |
 | `craft_project` | Explora el proyecto, consulta sesión/workflow y comprueba alcance |
 | `craft_design` | Genera direcciones, pantallas y contrato de implementación con el binario Go |
-| `craft_browser` | Recorre vistas HTTP registradas con clicks, campos, teclas, assertions y capturas acotadas |
+| `craft_browser` | Abre una ventana aislada visible, conserva su sesión entre llamadas, inspecciona DOM/texto, ejecuta acciones y captura evidencia; conserva el modo headless |
 | `craft_finding` | Registra hallazgos del agente ligados a vista y evidencia |
 | `craft_compare` | Compara capturas aprobadas y reales dentro del proyecto |
 
@@ -25,6 +25,38 @@ El flujo visual es `shape → craft_studio → elección humana → screens → 
 `mcp.json` sirve como configuración de checkout para otros clientes. Como las rutas relativas dependen del cliente, fuera de Pi es preferible configurar la ruta absoluta de `mcp/craft-mcp.mjs` y definir `CRAFT_PROJECT` explícitamente.
 
 ## Límites
+
+### Navegador visible y persistente
+
+Instala Playwright 1.48+ en el proyecto y su Chromium (`npm install -D playwright` y `npx playwright install chromium`). Registra las vistas HTTP en `.craft/session.json` y mantén encendido el servidor de la aplicación. Después invoca `craft_browser` con estos argumentos, en orden:
+
+```json
+{"action":"open","mode":"visible","directionId":"focus","viewId":"home"}
+```
+
+```json
+{"action":"act","viewport":{"width":390,"height":844},"steps":[{"action":"fill","selector":"#name","text":"Prueba"},{"action":"click","selector":"#save"},{"action":"expect-text","selector":"#status","text":"Guardado"},{"action":"capture"}]}
+```
+
+```json
+{"action":"inspect"}
+```
+
+```json
+{"action":"close"}
+```
+
+Usa los IDs y selectores reales del proyecto. La ventana aparece en el equipo que ejecuta el MCP; un servidor remoto sin escritorio no la muestra en el equipo del usuario. La persona puede hacer click en esa ventana mientras está abierta. Coordina los turnos de interacción para que no coincidan con acciones del agente.
+
+Cada apertura usa un perfil temporal y un contexto nuevo, sin conectarse al Chrome personal ni importar cookies/historial. El MCP serializa sus operaciones. Las peticiones HTTP se limitan a los orígenes de las vistas de la dirección; las ventanas emergentes y WebSockets se bloquean. No se expone ejecución de JavaScript arbitrario. `inspect` devuelve título, URL, viewport y texto del DOM acotado; no devuelve HTML completo ni campos de contraseña. La revisión se comprueba antes de nuevas acciones: si cambia, hay que reabrir la sesión. `close`, EOF y SIGINT/SIGTERM cierran Chromium; una terminación forzada por el sistema no puede garantizar limpieza.
+
+Para CI, omite `action` o usa `"action":"run"` con `directionId` y `steps`: abre en headless, ejecuta y cierra en `finally`, como antes. `open` también acepta `"mode":"headless"` para pruebas de sesiones persistentes.
+
+### Inicialización y previews
+
+La aplicación envía `appInfo` y `appCapabilities` en `ui/initialize`, luego `ui/notifications/initialized` antes de llamar herramientas. La prueba usa el esquema de MCP Apps 1.7.2. El recurso publica `csp.resourceDomains` derivado exclusivamente de URLs/previews registradas, sin comodines ni dominios tomados de argumentos de herramientas. Si el servidor cambia de puerto/origen, registra las nuevas URLs y vuelve a abrir Studio para que el host recargue su CSP. Las conexiones externas y los iframes anidados quedan deshabilitados.
+
+### Requisitos
 
 - Node.js 20+ y Go 1.23+ para compilar. La instalación desde Git no contiene binarios precompilados: ejecuta `npm run build:native` en el checkout. El MCP detecta ese ejecutable; si no existe, usa `go run`. También acepta una ruta absoluta en `CRAFT_CODEGRAFT_BIN`. Consulta [instalación del motor](installation.md#motor-go-y-binario-local).
 - Playwright/Chromium se requieren solo al invocar navegación automatizada.
