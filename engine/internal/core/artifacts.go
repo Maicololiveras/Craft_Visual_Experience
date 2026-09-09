@@ -195,6 +195,9 @@ func ArchiveDesign(root string) (Artifact, error) {
 			return Artifact{}, err
 		}
 	}
+	if err = prepareArtwork(root, &design, screens.Screens); err != nil {
+		return Artifact{}, err
+	}
 	identity, _ := json.Marshal(map[string]any{"revision": w.Revision, "design": design, "screens": screens, "direction": w.SelectedDirection})
 	id := hash(identity)[:24]
 	file := filepath.Join(root, ".codegraft", "artifacts", id+".json")
@@ -509,11 +512,11 @@ func preserveScreenEdits(previous ScreensSpec, next *ScreensSpec) error {
 	}
 	for i := range next.Screens {
 		screen := &next.Screens[i]
-		if screen.ResetElements {
-			continue
-		}
 		prior, ok := old[screen.ID]
-		if !ok {
+		if screen.Artwork == nil {
+			screen.Artwork = prior.Artwork
+		}
+		if !ok || screen.ResetElements {
 			continue
 		}
 		for id, props := range prior.Elements {

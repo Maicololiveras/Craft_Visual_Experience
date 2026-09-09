@@ -15,6 +15,8 @@ import (
 )
 
 type DesignSpec struct {
+	Artwork       *Artwork `json:"artwork,omitempty"`
+	artworkData   map[string]string
 	ReferenceIDs  []string        `json:"referenceIds,omitempty"`
 	Schema        string          `json:"schema"`
 	ProjectID     string          `json:"projectId"`
@@ -34,11 +36,12 @@ type Brand struct {
 }
 
 type DirectionSpec struct {
-	ID          string `json:"id"`
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	Tradeoff    string `json:"tradeoff"`
-	Archetype   string `json:"archetype"`
+	Artwork     *Artwork `json:"artwork,omitempty"`
+	ID          string   `json:"id"`
+	Title       string   `json:"title"`
+	Description string   `json:"description"`
+	Tradeoff    string   `json:"tradeoff"`
+	Archetype   string   `json:"archetype"`
 }
 
 type ScreensSpec struct {
@@ -49,6 +52,7 @@ type ScreensSpec struct {
 }
 
 type ScreenSpec struct {
+	Artwork       *Artwork                     `json:"artwork,omitempty"`
 	ResetElements bool                         `json:"resetElements,omitempty"`
 	Elements      map[string]ElementProperties `json:"elements,omitempty"`
 	ID            string                       `json:"id"`
@@ -139,6 +143,9 @@ func Shape(root, specPath, baseURL string) (Workflow, error) {
 		spec.Brand.Accent = "#D96C47"
 	}
 	if err := validateDesign(spec); err != nil {
+		return Workflow{}, err
+	}
+	if err := prepareArtwork(root, &spec, nil); err != nil {
 		return Workflow{}, err
 	}
 	if baseURL == "" {
@@ -258,6 +265,9 @@ func renderScreens(root, specPath, baseURL string, preserveEdits bool) (Workflow
 			return w, errors.New("screen next must reference an existing screen")
 		}
 	}
+	if err = prepareArtwork(root, &design, screens.Screens); err != nil {
+		return w, err
+	}
 	if w.Stage == StageChangesRequested || w.Stage == StageReviewing {
 		w.Revision++
 	}
@@ -347,6 +357,9 @@ func renderScreens(root, specPath, baseURL string, preserveEdits bool) (Workflow
 func xml(v string) string { return html.EscapeString(strings.TrimSpace(v)) }
 
 func renderDirection(s DesignSpec, d DirectionSpec, index int) string {
+	if a := activeArtwork(s, d, ScreenSpec{}); a != nil {
+		return renderArtworkSummary(s, d, ScreenSpec{Title: d.Title, Headline: s.Title, Description: s.Summary, Primary: s.PrimaryAction}, a)
+	}
 	accent := s.Brand.Accent
 	palettes := [][3]string{{"#F6F1E8", "#19352D", accent}, {"#101817", "#E9F0E7", "#8CC7A1"}, {"#F2F0F7", "#27203E", "#7C65B8"}}
 	p := palettes[index%len(palettes)]
@@ -369,6 +382,9 @@ func renderDirection(s DesignSpec, d DirectionSpec, index int) string {
 
 func renderScreen(s DesignSpec, d DirectionSpec, screen ScreenSpec, index int) string {
 	screen = effectiveScreenContent(screen)
+	if a := activeArtwork(s, d, screen); a != nil {
+		return renderArtworkSummary(s, d, screen, a)
+	}
 	w, h := 1360, 820
 	frameX, frameY, frameW, frameH := 38, 36, 1284, 748
 	if s.Platform == "mobile" {

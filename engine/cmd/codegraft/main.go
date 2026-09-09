@@ -45,6 +45,14 @@ func run() error {
 		return e
 	}
 	switch args[0] {
+	case "image":
+		v, e := core.GenerateImage(*root, *spec)
+		if e != nil {
+			return e
+		}
+		return emit(v)
+	case "image-status":
+		return emit(core.ImageStatus())
 	case "edit":
 		v, e := core.EditDesign(*root, *spec, *baseURL)
 		if e != nil {
@@ -164,6 +172,6 @@ func run() error {
 	case "native":
 		return core.Serve(*root, os.Stdin, os.Stdout)
 	default:
-		return fmt.Errorf("commands: explore, shape, select, screens, edit, artifacts, artifact, restore, export, reference, references, preview-tui, implementation, workflow, stage, compare, check-scope, finding, findings, native")
+		return fmt.Errorf("commands: image, image-status, explore, shape, select, screens, edit, artifacts, artifact, restore, export, reference, references, preview-tui, implementation, workflow, stage, compare, check-scope, finding, findings, native")
 	}
 }

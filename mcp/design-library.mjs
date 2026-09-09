@@ -10,6 +10,8 @@ export class DesignLibrary {
  async catalog(name){let stamp;try{stamp=(await stat(join(this.project,'.codegraft',name),{bigint:true})).mtimeNs.toString()}catch(e){if(e.code!=='ENOENT')throw e;return []}const previous=this.cache.get(name);if(previous?.stamp===stamp)return previous.value;const value=await this.read([name]);this.cache.set(name,{stamp,value});return value}
  async list(){return this.catalog('artifacts')}
  async references(){return this.catalog('references')}
+ async generateImage(spec){const result=await this.transact(()=>this.withSpec(spec,p=>this.read(['image','--spec',p])));this.cache.delete('references');return result}
+ async imageStatus(){return this.read(['image-status'])}
  async inspect(id){return this.read(['artifact','--artifact',id])}
  async edit(a){return this.transact(()=>this.withSpec({revision:a.revision,directionId:a.directionId,changes:a.changes},p=>this.read(['edit','--spec',p,'--base-url',this.origin()])))}
  async restore(a){return this.transact(()=>this.read(['restore','--artifact',a.artifactId,'--revision',a.revision,'--base-url',this.origin()]))}

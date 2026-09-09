@@ -14,7 +14,7 @@ Skill para agentes locales · Prototipos interactivos · Excalidraw · Feedback 
 
 Craft convierte una solicitud de diseño en un proceso revisable: entender la intención, mostrar alternativas visuales, elegir una dirección, navegar un prototipo y validar la implementación con evidencia. Está pensado para web, escritorio y móvil; adapta el nivel de detalle al usuario.
 
-## Open Design Studio · v1.6.1
+## Open Design Studio · v1.7
 
 Prototipos navegables generados por Go, comentarios anclados con borradores persistentes y un navegador compartido con el agente. Software MIT, usable mediante MCP stdio en distintos clientes; MCP Apps y Pi son integraciones opcionales.
 
@@ -23,6 +23,8 @@ Pide al agente: **«Abre Craft Studio local para este proyecto, genera las tres 
 **Nuevo:** editor de propiedades, referencias PNG/JPEG, biblioteca automática de versiones y exportación HTML/JSON/SVG/PNG/PDF; TUI conserva ANSI. Edición y renderizado determinísticos, sin llamar al modelo. Las regeneraciones conservan las propiedades manuales y las referencias subidas notifican al agente con metadatos compactos. [Flujo y límites del editor](docs/design-editor.md).
 
 [Instalación, flujo completo y contratos](docs/open-design-studio.md). Incluye referencias compactas de elementos, inspección incremental, pestañas, control humano y captura como imagen MCP. Las plantillas interactivas usan datos de ejemplo; la validación final debe recorrer la aplicación real.
+
+**Imágenes en las plantillas:** genera con Pollinations o importa desde otro modelo, conserva el original y reutiliza la misma imagen en propuestas y vistas. El binario prepara versiones ligeras; HTML, PNG y PDF llevan la imagen integrada. [Configuración, ahorro y límites](docs/generated-artwork.md). Pollinations requiere clave y créditos; no se promete generación gratuita.
 
 ## Codegraft: trabajar sobre la UI real
 
