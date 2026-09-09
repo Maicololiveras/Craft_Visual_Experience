@@ -4,7 +4,11 @@ permissions:
   contents: read
 jobs:
   mcp-browser:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,9 +19,9 @@ jobs:
         with:
           go-version: '1.27.x'
           cache: false
-      - run: go -C engine build -o ../dist/codegraft ./cmd/codegraft
-      - run: node --test tests/mcp-handshake.cjs
+      - run: npm run build:native
       - name: Exclude unrelated Google Chrome APT source
+        if: runner.os == 'Linux'
         # The hosted runner adds Chrome's repository. Its index can be out of
         # sync and fail apt update before Playwright installs Ubuntu libraries.
         # Playwright downloads its own Chromium; keep APT integrity checks on.
@@ -36,16 +40,16 @@ jobs:
                   print(f'Disabled unused Chrome source: {source.name}')
           PY
       - run: npx playwright install --with-deps chromium
-      - run: xvfb-run -a node --test tests/mcp-browser-e2e.cjs tests/mcp-embedded-flow.cjs
+      - run: xvfb-run -a npm run test:browser
+        if: runner.os == 'Linux'
         env:
           CRAFT_TEST_HEADED: '1'
-      - run: node --test tests/open-design-flow.cjs tests/design-editor-flow.cjs tests/artwork-flow.cjs tests/canvas-flow.cjs
-        env:
-          CRAFT_TEST_BROWSER: '1'
+      - run: npm run test:browser
+        if: runner.os == 'Windows'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: open-design-studio-evidence
+          name: open-design-studio-evidence-${{ runner.os }}
           path: artifacts/
   portable:
     strategy:
@@ -89,10 +93,10 @@ jobs:
       - run: go -C engine fmt ./...
       - run: git diff --exit-code -- engine
       - run: go -C engine test ./...
-      - run: go -C engine build -o ../dist/codegraft${{ runner.os == 'Windows' && '.exe' || '' }} ./cmd/codegraft
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: npm run build:native
       - run: node --test tests/open-design-flow.cjs tests/design-editor-flow.cjs tests/artwork-flow.cjs tests/canvas-flow.cjs
       - uses: actions/upload-artifact@v4
         with:

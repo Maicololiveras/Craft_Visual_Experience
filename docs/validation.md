@@ -65,3 +65,24 @@ Comprobado localmente en Linux amd64, Go 1.27.1, Python 3.12 y Node 24:
 No comprobado en ejecución real: HWND/enfoque/captura Windows, ADB móvil, iOS Simulator, interacción tmux con una TUI real, recorrido Playwright, panel renderizado ni Pi real. No había targets de esas plataformas; el nuevo intento acotado de descarga de Chromium terminó en timeout. No se publican capturas falsas como evidencia.
 
 CI incluye tests/build del motor en Windows, Ubuntu y macOS. Que compile en otro OS no certifica sus adaptadores visuales. Consultar la ejecución de CI de la rama antes de afirmar que esos jobs pasaron.
+
+## Una validación completa del checkout
+
+Requisitos: Node.js 22+, Python 3.12+, Go compatible con `engine/go.mod` y dependencias de navegador. Prepararlas una vez:
+
+```sh
+npm install --no-save --package-lock=false --ignore-scripts playwright@1.62.1 @modelcontextprotocol/ext-apps@1.7.2
+npx playwright install --with-deps chromium
+```
+
+Después, en Windows, Linux o macOS:
+
+```sh
+npm run test:all
+```
+
+Compila el motor y ejecuta pruebas de extensión, validación de paquete/instalador, Go y todos los recorridos MCP/Chromium. Requiere el checkout con `tests/`; no es un comando de la skill copiada. `npm run test:browser` ejecuta solo los recorridos con un binario previamente compilado. `CRAFT_CODEGRAFT_BIN` permite elegir explícitamente otro ejecutable y no se sobrescribe en las pruebas. El comando termina con error si falta un requisito o falla un caso, sin instalar dependencias silenciosamente.
+
+La CI ejecuta Chromium/MCP en Linux y Windows, además del motor/paquete en tres sistemas. El caso de título largo comprueba altura real, separación, posiciones protegidas, guardado, recarga y conservación tras regeneración. Las pruebas del panel aislado esperan la etapa y las vistas recibidas, y guardan estado/screenshot en `artifacts/` ante un fallo. Los artefactos CI se separan por sistema.
+
+Esto no prueba WPF, entrada nativa móvil, dispositivos ni todos los flujos de productos externos. Antes de comunicar una integración terminada, verificar también la ejecución de `main` para el mismo commit; el verde de una rama no sustituye esa ejecución.

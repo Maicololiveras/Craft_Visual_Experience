@@ -2,7 +2,7 @@
 
 Preguntar por la tarea del usuario antes que por el framework cuando la idea es abierta. Si el repo ya fija stack y plataforma, no volver a elegirlos.
 
-Preguntas útiles (seleccionar como máximo tres, no enviar todo el banco):
+Preguntas útiles (seleccionar una por turno solo si cambia una decisión pendiente; no enviar todo el banco):
 - «¿Cuál es la tarea que debe resolverse en la primera pantalla?»
 - «¿Quién lo usa: personas técnicas, equipo administrativo o ambos?»
 - «¿Dónde quieres revisar la app Android: teléfono conectado, emulador o maqueta en navegador?»

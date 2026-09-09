@@ -1,10 +1,12 @@
+import nativePaths from '../mcp/native-path.cjs';
+const {binaryName}=nativePaths;
 import {spawnSync} from 'node:child_process';
 import {mkdirSync} from 'node:fs';
 import {dirname,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
-const name=process.platform==='win32'&&process.arch==='x64'?'codegraft-windows-amd64.exe':process.platform==='darwin'&&process.arch==='arm64'?'codegraft-darwin-arm64':process.platform==='win32'?'codegraft.exe':'codegraft';
+const name=binaryName();
 mkdirSync(resolve(root,'dist'),{recursive:true});
 const output=resolve(root,'dist',name);
 const result=spawnSync('go',['-C',resolve(root,'engine'),'build','-trimpath','-o',output,'./cmd/codegraft'],{stdio:'inherit',env:{...process.env,GOOS:undefined,GOARCH:undefined}});

@@ -14,13 +14,15 @@ Skill para agentes locales · Prototipos interactivos · Excalidraw · Feedback 
 
 Craft convierte una solicitud de diseño en un proceso revisable: entender la intención, mostrar alternativas visuales, elegir una dirección, navegar un prototipo y validar la implementación con evidencia. Está pensado para web, escritorio y móvil; adapta el nivel de detalle al usuario.
 
-## Open Design Studio · v1.7
+## Open Design Studio · v1.9
 
 Prototipos navegables generados por Go, comentarios anclados con borradores persistentes y un navegador compartido con el agente. Software MIT, usable mediante MCP stdio en distintos clientes; MCP Apps y Pi son integraciones opcionales.
 
 Pide al agente: **«Abre Craft Studio local para este proyecto, genera las tres direcciones y espera mi elección»**. `craft_studio {"action":"local"}` devuelve una URL local. El Studio sirve las cards automáticamente. Para actualizar desde Git: recompila con `npm run build:native`, reinicia el MCP y recarga la extensión si la utilizas.
 
-**Nuevo · 1.8:** lienzo con jerarquía de capas, arrastre, redimensionamiento, edición directa de texto y componentes añadidos por la persona. Puedes editar y comentar las propuestas antes de elegir. El agente conserva esos cambios al generar la siguiente revisión. HTML interactivo y SVG con capas desde JSON determinístico; imágenes importadas/generadas reutilizables y biblioteca local. Los prototipos legados conservan su inspector limitado y las TUI su salida ANSI. [Flujo y límites del editor](docs/design-editor.md).
+**Nuevo · 1.9:** avisos locales de texto desbordado y posibles solapamientos, ajuste de altura y redistribución que respeta las posiciones humanas. Proyecto activo visible y diagnóstico MCP mediante `craft_project status`. [Instalación y conexión](docs/installation.md) · [Validación completa](docs/validation.md).
+
+**Lienzo editable:** lienzo con jerarquía de capas, arrastre, redimensionamiento, edición directa de texto y componentes añadidos por la persona. Puedes editar y comentar las propuestas antes de elegir. El agente conserva esos cambios al generar la siguiente revisión. HTML interactivo y SVG con capas desde JSON determinístico; imágenes importadas/generadas reutilizables y biblioteca local. Los prototipos legados conservan su inspector limitado y las TUI su salida ANSI. [Flujo y límites del editor](docs/design-editor.md).
 
 [Instalación, flujo completo y contratos](docs/open-design-studio.md). Incluye referencias compactas de elementos, inspección incremental, pestañas, control humano y captura como imagen MCP. Las plantillas interactivas usan datos de ejemplo; la validación final debe recorrer la aplicación real.
 

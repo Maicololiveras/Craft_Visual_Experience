@@ -2,7 +2,7 @@
 import {createInterface} from 'node:readline';
 import {spawn} from 'node:child_process';
 import {readFile,realpath,writeFile,mkdir,rm,access,rename} from 'node:fs/promises';
-import {constants} from 'node:fs';
+import nativePaths from './native-path.cjs';
 import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {randomUUID} from 'node:crypto';
@@ -24,20 +24,20 @@ const tools=[
  {name:'craft_assets',description:'List saved designs and visual references with compact metadata. Get an artifact spec, import a project PNG/JPEG reference, request its image only when needed, export an archived design deterministically, or generate/cache artwork via Pollinations. Check image_status; generation uses provider credits and explicit local configuration.',inputSchema:{type:'object',additionalProperties:false,required:['action'],properties:{action:{enum:['list','get','export','references','add_reference','reference_image','generate_image','image_status']},spec:{type:'object'},artifactId:{type:'string'},referenceId:{type:'string'},path:{type:'string'},title:{type:'string',maxLength:120},notes:{type:'string',maxLength:2000},sourceUrl:{type:'string',maxLength:1000},format:{enum:['html','pdf','png','svg','json','ansi']},viewId:{type:'string'},limit:{type:'integer',minimum:1,maximum:100},offset:{type:'integer',minimum:0}}}},
  {name:'craft_studio',description:'Open or refresh the interactive Craft Studio. The human chooses cards, comments and approves inside the rendered UI.',inputSchema:{type:'object',additionalProperties:false,properties:{action:{enum:['open','refresh','local']}}},_meta:{ui:{resourceUri:STUDIO_URI,visibility:['model','app']}}},
  {name:'craft_review',description:'Persist a human action from Craft Studio.',inputSchema:{type:'object',additionalProperties:false,required:['action'],properties:{action:{enum:['select','comment','discard','submit','browser-open','browser-control','browser-close','edit','restore','export','reference-upload','resource']},path:{type:'string',maxLength:2000},changes:{type:'array',maxItems:24,items:{type:'object'}},operations:{type:'array',maxItems:24,items:{type:'object'}},artifactId:{type:'string'},format:{enum:['html','pdf','png','svg','json','ansi']},revision:{type:'string'},anchor:{type:'object'},commentId:{type:'string'},owner:{enum:['human','agent']},target:{enum:['prototype','runtime']},directionId:{type:'string'},viewId:{type:'string'},text:{type:'string',maxLength:4000},kind:{enum:['feedback.submitted','design.approved']},eventId:{type:'string'}}},_meta:{ui:{resourceUri:STUDIO_URI,visibility:['app']}}},
- {name:'craft_project',description:'Inspect the locked project, workflow or review session, and check exact source scope.',inputSchema:{type:'object',additionalProperties:false,required:['action'],properties:{action:{enum:['explore','workflow','session','check_scope','feedback','resolve_comment']},after:{type:'string'},limit:{type:'integer',minimum:1,maximum:50},commentId:{type:'string'},text:{type:'string',maxLength:2000},evidence:{type:'string'},allow:{type:'array',maxItems:100,items:{type:'string'}}}},annotations:{readOnlyHint:false}},
+ {name:'craft_project',description:'Inspect the locked project, workflow or review session, and check exact source scope.',inputSchema:{type:'object',additionalProperties:false,required:['action'],properties:{action:{enum:['status','explore','workflow','session','check_scope','feedback','resolve_comment']},after:{type:'string'},limit:{type:'integer',minimum:1,maximum:50},commentId:{type:'string'},text:{type:'string',maxLength:2000},evidence:{type:'string'},allow:{type:'array',maxItems:100,items:{type:'string'}}}},annotations:{readOnlyHint:false}},
  {name:'craft_design',description:'Generate deterministic direction/screen cards or an implementation contract. Selection and approval remain human actions in Craft Studio.',inputSchema:{type:'object',additionalProperties:false,required:['action'],properties:{action:{enum:['shape','screens','bind','implementation','stage']},spec:{type:'object'},baseUrl:{type:'string',maxLength:500},stack:{type:'string',maxLength:80},event:{enum:['implementation.started','validation.started','validation.passed']}}}},
  {name:'craft_browser',description:'Open an isolated visible browser, inspect or act on its persistent session, and close it. Default run preserves one-shot headless validation. Use inspect for compact element refs and observation, then pass since to suppress unchanged output. Supports tabs, semantic targets, navigation and evidence. Human takeover pauses act. Only registered origins; no personal profile.',inputSchema:{type:'object',additionalProperties:false,properties:{action:{enum:['run','open','inspect','act','capture','close']},image:{type:'boolean'},since:{type:'string'},detail:{enum:['compact','full']},mode:{enum:['visible','headless']},target:{enum:['prototype','runtime']},directionId:{type:'string'},viewId:{type:'string'},viewport:{type:'object',required:['width','height'],properties:{width:{type:'integer',minimum:320,maximum:2560},height:{type:'integer',minimum:320,maximum:1800}}},steps:{type:'array',minItems:1,maxItems:30,items:{type:'object'}}}}},
  {name:'craft_finding',description:'List agent findings or add one observable finding tied to existing evidence and a registered view.',inputSchema:{type:'object',additionalProperties:false,required:['action'],properties:{action:{enum:['list','add']},directionId:{type:'string'},viewId:{type:'string'},text:{type:'string',maxLength:4000},evidence:{type:'string',maxLength:500}}}},
  {name:'craft_compare',description:'Compare equal-size approved and runtime PNG/JPEG captures and persist visual diff evidence.',inputSchema:{type:'object',additionalProperties:false,required:['approved','actual'],properties:{approved:{type:'string',maxLength:1000},actual:{type:'string',maxLength:1000}}}}
 ];
 
-async function executable(){
- const explicit=process.env.CRAFT_CODEGRAFT_BIN;
- const packaged=process.platform==='win32'&&process.arch==='x64'?'codegraft-windows-amd64.exe':process.platform==='darwin'&&process.arch==='arm64'?'codegraft-darwin-arm64':process.platform==='linux'&&process.arch==='x64'?'codegraft':null;
- const candidates=explicit?[resolve(explicit)]:[join(packageRoot,'dist',packaged||(process.platform==='win32'?'codegraft.exe':'codegraft'))];
- for(const candidate of candidates){try{await access(candidate,constants.X_OK);return {command:candidate,prefix:[]}}catch{}}
- return {command:'go',prefix:['-C',join(packageRoot,'engine'),'run','./cmd/codegraft']};
+async function executable(){return nativePaths.nativeExecutable(packageRoot)}
+async function projectStatus(){
+ let engine;try{const bin=await executable();engine={mode:bin.mode,path:bin.command}}catch(e){engine={mode:'unavailable',error:e.message}}
+ return {path:project,binding:process.env.CRAFT_PROJECT?'CRAFT_PROJECT':'working-directory',mcp:'connected',engine,nativeValidation:'not-run',reconnect:'Changing the project or MCP configuration requires restarting the host connection.'};
 }
+const snapshotSource=randomUUID();let snapshotSequence=0;
+
 function run(command,args,{timeout=120000}={}){return new Promise((ok,fail)=>{
  const child=spawn(command,args,{cwd:project,stdio:['ignore','pipe','pipe'],windowsHide:true});let out='',err='';
  const timer=setTimeout(()=>child.kill(),timeout);
@@ -54,13 +54,14 @@ async function native(message){
  });
 }
 async function withSpec(value,fn){if(!value||typeof value!=='object'||Array.isArray(value))throw Error('spec object required');const dir=join(project,'.codegraft','.mcp-tmp');await mkdir(dir,{recursive:true});const path=join(dir,randomUUID()+'.json');await writeFile(path,JSON.stringify(value),{mode:0o600});try{return await fn(path)}finally{await rm(path,{force:true})}}
-async function sessionSnapshot(){
+async function sessionSnapshot(){return reviews.transact(readSessionSnapshot)}
+async function readSessionSnapshot(){
  let session;try{await access(join(project,'.craft/session.json'));session=await reviews.session()}catch(e){if(e.code!=='ENOENT')throw e;session={directions:[],review:{drafts:[],receipts:[],resolutions:[]}}}
  const origin=localStudio.origin;
  const artifacts=await library.list(),references=await library.references();
  let screens=[];try{screens=JSON.parse(await readFile(join(project,'.codegraft/screen-spec.json'),'utf8')).screens||[]}catch(e){if(e.code!=='ENOENT')throw e}
  let proposals={};try{const design=JSON.parse(await readFile(join(project,'.codegraft/design-spec.json'),'utf8'));proposals=Object.fromEntries((design.directions||[]).filter(d=>d.proposal).map(d=>[d.id,d.proposal]))}catch(e){if(e.code!=='ENOENT')throw e}
- return {...session,editableProposals:proposals,assetBase:origin,artifacts:artifacts.slice(0,100),references:references.map(r=>({...r,preview:origin?origin+'/'+r.path:undefined})),editableScreens:screens};
+ return {...session,snapshot:{source:snapshotSource,sequence:++snapshotSequence},project:await projectStatus(),editableProposals:proposals,assetBase:origin,artifacts:artifacts.slice(0,100),references:references.map(r=>({...r,preview:origin?origin+'/'+r.path:undefined})),editableScreens:screens};
 }
 async function studio(a={}){
  const action=a.action||'open';
@@ -93,6 +94,7 @@ async function call(name,a={}){
  if(name==='craft_studio'){if(!['open','refresh','local'].includes(a.action||'open'))throw Error('Human review actions belong to craft_review');return studio(a)}
  if(name==='craft_review')return studio(a);
  if(name==='craft_project'){
+  if(a.action==='status')return projectStatus();
   if(a.action==='feedback')return reviews.feedback(a);
   if(a.action==='resolve_comment')return reviews.resolve(a);
   if(a.action==='session'){const b=await readFile(join(project,'.craft','session.json'),'utf8');if(b.length>MAX)throw Error('session exceeds limit');return b}
@@ -126,7 +128,7 @@ lines.on('line',async line=>{
  let m;
  try{
   if(line.length>MAX)throw Error('message exceeds limit');m=JSON.parse(line);
-  if(m.method==='initialize')return send({jsonrpc:'2.0',id:m.id,result:{protocolVersion:m.params?.protocolVersion||'2025-06-18',capabilities:{tools:{},resources:{}},serverInfo:{name:'craft-visual-browser',version:'1.8.0'},instructions:'Use shape first, open craft_studio for the human, wait for direction.selected, generate screens, iterate feedback, then create the implementation contract only after design.approved.'}});
+  if(m.method==='initialize')return send({jsonrpc:'2.0',id:m.id,result:{protocolVersion:m.params?.protocolVersion||'2025-06-18',capabilities:{tools:{},resources:{}},serverInfo:{name:'craft-visual-browser',version:'1.9.0'},instructions:'Use shape first, open craft_studio for the human, wait for direction.selected, generate screens, iterate feedback, then create the implementation contract only after design.approved.'}});
   if(m.method==='notifications/initialized')return;
   if(m.method==='ping')return send({jsonrpc:'2.0',id:m.id,result:{}});
   if(m.method==='resources/list')return send({jsonrpc:'2.0',id:m.id,result:{resources:[{uri:STUDIO_URI,name:'Craft Visual Studio',description:'Interactive cards, views and comments',mimeType:'text/html;profile=mcp-app'}]}});

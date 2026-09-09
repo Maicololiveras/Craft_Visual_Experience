@@ -22,3 +22,45 @@ addEventListener('keydown',e=>{if(reviewMode!=='edit'||!selected||e.target.match
 if(parent!==window){parent.postMessage({type:'craft.view',viewId:screen.id},'*');reportLayers()}
 
 addEventListener('scroll',positionHandle,true);addEventListener('pointercancel',()=>{if(drag){const old=drag;drag=null;apply(old.id,{x:old.startX,y:old.startY,width:old.startWidth,height:old.startHeight})}});
+
+// Measure browser typography locally. No model call or screenshot is required.
+let layoutTimer;
+function scheduleLayout(){clearTimeout(layoutTimer);layoutTimer=setTimeout(()=>{if(reviewMode==='edit')parent.postMessage({type:'craft.layout',viewId:screen.id,issues:measureLayout().issues},'*')},120)}
+function measureLayout(){
+ layoutObserver.disconnect();
+ const scale=$('sceneRoot').getBoundingClientRect().width/screen.scene.width||1,boxes=[],issues=[];
+ for(const n of screen.scene.nodes){
+  if(!['text','button','input','image'].includes(n.type))continue;
+  const el=$(n.id),p=effective(n);if(!el||!el.getClientRects().length||p.hidden)continue;
+  const r=el.getBoundingClientRect();let height=r.height/scale,needed=height,visual=r;
+  if(['text','button'].includes(n.type)){
+   const clone=el.cloneNode(true);clone.removeAttribute('id');clone.removeAttribute('data-craft-id');clone.classList.remove('selected-anchor');Object.assign(clone.style,{height:'auto',minHeight:'0',maxHeight:'none',visibility:'hidden',pointerEvents:'none'});el.parentElement.append(clone);needed=Math.ceil(clone.getBoundingClientRect().height/scale);clone.remove();
+   if(needed>height+1)issues.push({kind:'overflow',id:n.id,height:needed});
+   const range=document.createRange();range.selectNodeContents(el);const glyph=range.getBoundingClientRect();if(glyph.width&&glyph.height)visual=glyph;
+  }
+  boxes.push({id:n.id,parent:n.parent||'',n,p,x:p.x||0,y:p.y||0,width:r.width/scale,height:Math.max(height,needed),needed,visual});
+ }
+ for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){
+  const a=boxes[i],b=boxes[j];if(a.parent!==b.parent)continue;
+  const x=Math.min(a.visual.right,b.visual.right)-Math.max(a.visual.left,b.visual.left),y=Math.min(a.visual.bottom,b.visual.bottom)-Math.max(a.visual.top,b.visual.top);
+  if(x>2*scale&&y>2*scale)issues.push({kind:'overlap',id:a.id,other:b.id});
+ }
+ layoutObserver.observe($('sceneRoot'),layoutObservation);return {boxes,issues:issues.slice(0,100)};
+}
+function layoutChanges(action,id){
+ const {boxes}=measureLayout(),n=nodeFor(id);if(!n)return [];
+ const selectedBox=boxes.find(b=>b.id===id);
+ if(action==='fit')return selectedBox&&!effective(n).locked&&['text','button'].includes(n.type)&&selectedBox.needed<=8000?[{id,properties:{height:Math.max(1,selectedBox.needed)}}]:[];
+ if(action!=='reflow')return [];
+ const group=n.type==='group'?n.id:n.parent||'',siblings=boxes.filter(b=>b.parent===group).sort((a,b)=>a.y-b.y||a.x-b.x),placed=[],changes=[];
+ for(const b of siblings){
+  const overrides=screen.elements?.[b.id]||{},pinned=b.p.locked||b.n.manual||overrides.x!==undefined||overrides.y!==undefined;let y=b.y;
+  if(!pinned)for(const prev of placed)if(Math.min(b.x+b.width,prev.x+prev.width)>Math.max(b.x,prev.x))y=Math.max(y,prev.y+prev.height+16);
+  if(!pinned&&y!==b.y&&y<=8000)changes.push({id:b.id,properties:{y}});else y=b.y;
+  placed.push({...b,y});
+ }
+ return changes;
+}
+addEventListener('message',e=>{if(e.source!==parent)return;if(['craft.properties','craft.mode','craft.zoom'].includes(e.data?.type))scheduleLayout();if(e.data?.type==='craft.layoutAction'&&reviewMode==='edit')parent.postMessage({type:'craft.layoutEdits',viewId:screen.id,changes:layoutChanges(e.data.action,e.data.elementId)},'*')});
+const layoutObservation={subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['style']},layoutObserver=new MutationObserver(scheduleLayout);layoutObserver.observe($('sceneRoot'),layoutObservation);
+document.fonts.ready.then(scheduleLayout);

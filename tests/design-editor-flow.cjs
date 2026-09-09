@@ -2,7 +2,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),{spawn}=r
 const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto'),{pathToFileURL}=require('node:url');
 test('manual editing, immutable artifacts, restore, references and offline exports',{timeout:90000},async t=>{
  const root=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'craft-editor-')));let browser;
- const child=spawn(process.execPath,[path.resolve(__dirname,'../mcp/craft-mcp.mjs')],{cwd:root,env:{...process.env,CRAFT_CODEGRAFT_BIN:process.env.CRAFT_CODEGRAFT_BIN||path.resolve(__dirname,'../dist/codegraft'+(process.platform==='win32'?'.exe':''))},stdio:['pipe','pipe','pipe']});
+ const child=spawn(process.execPath,[path.resolve(__dirname,'../mcp/craft-mcp.mjs')],{cwd:root,env:{...process.env,CRAFT_CODEGRAFT_BIN:require('../mcp/native-path.cjs').nativeExecutable(path.resolve(__dirname,'..'),{requireBinary:true}).command},stdio:['pipe','pipe','pipe']});
  let seq=0;const pending=new Map(),lines=readline.createInterface({input:child.stdout});let errors='';child.stderr.on('data',b=>errors+=b);lines.on('line',line=>{const m=JSON.parse(line),r=pending.get(m.id);if(r){clearTimeout(r.timer);pending.delete(m.id);r.resolve(m.result)}});
  t.after(async()=>{await browser?.close();const closed=new Promise(r=>child.once('close',r));child.stdin.end();await closed;await fs.rm(root,{recursive:true,force:true})});
  const raw=(name,args)=>new Promise((resolve,reject)=>{const id=++seq,timer=setTimeout(()=>reject(Error('MCP timeout '+errors)),20000);pending.set(id,{resolve,reject,timer});child.stdin.write(JSON.stringify({jsonrpc:'2.0',id,method:'tools/call',params:{name,arguments:args}})+'\n')});

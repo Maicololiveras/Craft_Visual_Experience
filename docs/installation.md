@@ -71,3 +71,13 @@ Windows, Linux y macOS pueden ejecutar el instalador con Python. iPhone/iPad sir
 La generación de PNG requiere `python -m pip install -r requirements-dev.txt`. La comprobación web requiere Playwright y Chromium instalados en el proyecto donde ejecutes el script. Consulta [validación](validation.md). Ninguna de estas dependencias se instala silenciosamente.
 
 Referencia del formato de paquetes: [documentación de Pi](https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/docs/packages.md).
+
+## Confirmar conexión y proyecto, también en Codex
+
+Hay tres comprobaciones distintas: la skill aparece en el host, el MCP responde y el navegador puede abrirse. El instalador `--host codex` solo copia la skill a `.agents/skills/` del proyecto. Registra además el servidor `mcp/craft-mcp.mjs` mediante la configuración MCP del host, con rutas absolutas y `CRAFT_PROJECT` apuntando a la aplicación que vas a diseñar. Usa el formato de `mcp.json` como referencia de comando y entorno; no sobrescribas la configuración completa del host con ese archivo.
+
+Conserva los ajustes ajenos a Craft. Si usas el gestor de configuración del host, revisa el cambio y verifica que no haya modificado otras tablas. Reconecta el MCP o reinicia la sesión del host después de registrar/cambiar su entorno. Una entrada configurada no significa que las herramientas estén disponibles en una conversación que ya estaba abierta.
+
+Pide `craft_project {"action":"status"}` y confirma `path`, `binding`, `mcp` y `engine.mode`. Studio muestra esa ruta bajo «Proyecto activo». El estado localiza el ejecutable; no prueba su ejecución ni la captura/entrada de plataformas nativas. Si no defines `CRAFT_PROJECT`, se fija el directorio de trabajo inicial. Para cambiar de proyecto configura su ruta y reconecta; no existe cambio por llamada.
+
+`engine.mode: binary` indica un ejecutable localizado; `go-run` indica compilación al invocar el motor. Un `CRAFT_CODEGRAFT_BIN` explícito que no existe ahora produce un error accionable. Después de actualizar, recompila en el checkout instalado y reconecta. Esto no actualiza automáticamente otras copias de la skill ni instalaciones activas.

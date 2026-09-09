@@ -141,3 +141,12 @@ En 1.6.1, `preserveScreenEdits` combina propiedades omitidas por ID y rechaza ca
 ## Artwork 1.7
 
 `engine/internal/core/images.go` implementa generación Pollinations con clave explícita de entorno, caché por solicitud, bloqueo para solicitudes idénticas y validación del archivo. No consume el modelo de texto para descargar una imagen ni reutiliza credenciales de otros clientes. `Artwork` referencia imágenes importadas por contenido y permite banner/split/illustration con alt text; el binario crea derivados JPEG e incrusta datos solo en los artefactos de navegador, manteniendo compactas las especificaciones MCP. La generación remota exige habilitación local, usa créditos del proveedor y no se ejecuta en CI. Archivos locales ya generados funcionan sin proveedor. El prototipo, SVG y bundle de biblioteca incorporan recursos, y el MD de implementación conserva su identidad. Las pruebas de proveedor son HTTP controlado; la prueba Chromium valida imágenes locales y exportaciones offline.
+
+
+## Revisión 1.9: layout, snapshots y disponibilidad
+
+- `mcp/native-path.cjs` centraliza los nombres portables del binario y rechaza rutas explícitas inválidas. Lo comparten construcción, MCP y pruebas.
+- `craft_project status` informa del proyecto fijado al arrancar y del ejecutable localizado. `studio.html` lo muestra; no implica validación de navegador o adaptadores nativos.
+- `sessionSnapshot` usa la cola de `ReviewStore` para leer respecto a escrituras MCP serializadas. Cada respuesta tiene origen/contador; Studio ignora respuestas antiguas y conserva borradores. No coordina procesos externos que escriban directamente esos archivos.
+- `scene-client.js` mide layout en DOM, emite avisos compactos y propone ajustes explícitos. `studio.html` los aplica como parches humanos sujetos al límite de 24 capas. No hay llamadas al modelo al medir o editar; el agente inspecciona los avisos por navegador cuando los necesita.
+- `scripts/test_all.mjs` reúne validaciones; `layout-flow.cjs` comprueba geometría y persistencia. La matriz de navegador cubre Linux/Windows, sin afirmar captura nativa.

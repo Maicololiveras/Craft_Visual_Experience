@@ -3,7 +3,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
 // Real stdio MCP -> Go -> durable review -> local HTTP. No model or mock native bridge.
 test('open design flow: shape, select, navigate, feedback, revision, approval, implementation',{timeout:90000},async t=>{
  const root=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'craft-full-flow-')));
- const child=spawn(process.execPath,[path.resolve(__dirname,'../mcp/craft-mcp.mjs')],{cwd:root,env:{...process.env,CRAFT_CODEGRAFT_BIN:process.env.CRAFT_CODEGRAFT_BIN||path.resolve(__dirname,'../dist/codegraft'+(process.platform==='win32'?'.exe':''))},stdio:['pipe','pipe','pipe']});
+ const child=spawn(process.execPath,[path.resolve(__dirname,'../mcp/craft-mcp.mjs')],{cwd:root,env:{...process.env,CRAFT_CODEGRAFT_BIN:require('../mcp/native-path.cjs').nativeExecutable(path.resolve(__dirname,'..'),{requireBinary:true}).command},stdio:['pipe','pipe','pipe']});
  let seq=0;const requests=new Map(),lines=readline.createInterface({input:child.stdout});let stderr='';child.stderr.on('data',b=>stderr+=b);
  lines.on('line',line=>{const m=JSON.parse(line),r=requests.get(m.id);if(r){clearTimeout(r.timer);requests.delete(m.id);r.resolve(m)}});
  t.after(async()=>{const closed=new Promise(r=>child.once('close',r));child.stdin.end();await closed;await fs.rm(root,{recursive:true,force:true})});

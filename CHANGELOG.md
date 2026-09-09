@@ -1,3 +1,12 @@
+# 1.9.0
+
+- Studio detecta desbordes de texto y posibles solapamientos con medidas del navegador. Añade ajuste explícito de altura y redistribución del grupo que conserva posiciones manuales y capas bloqueadas, sin llamadas al modelo.
+- Proyecto activo visible y `craft_project status` para distinguir conexión MCP, ruta fijada y motor disponible. Una ruta de binario explícita inválida ya no cae silenciosamente en `go run`.
+- Lecturas de sesión serializadas con las escrituras y snapshots ordenados para impedir que respuestas tardías reemplacen revisiones recientes o borradores humanos.
+- Resolución del ejecutable compartida por construcción, MCP y pruebas; esperas por etapa/vista hidratada y diagnóstico del panel aislado cuando falla.
+- `npm run test:all` reúne validación de paquete, Python, Go y recorridos Chromium. CI ejecuta la suite de navegador en Linux y Windows; no equivale a validar adaptadores nativos.
+- Skill compacta con una pregunta por turno, flujo coherente shape/screens, evidencia al cierre y guía de conexión. Se mantienen tres propuestas iniciales y hasta 24 vistas por mapa.
+
 # 1.8.0
 
 - CI excluye el repositorio APT ajeno de Google Chrome antes de instalar dependencias de Playwright, evitando que un índice desincronizado bloquee las pruebas. Se mantienen las comprobaciones de integridad y todos los recorridos de navegador.

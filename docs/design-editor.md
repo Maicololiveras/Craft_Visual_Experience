@@ -85,3 +85,13 @@ El binario genera y versiona; el navegador edita y previsualiza; el modelo inter
 ## Verificación
 
 `npm run test:flow` recorre generación, selección, revisión, edición, recuperación y exportación HTML con el binario compilado. `tests/canvas-flow.cjs` comprueba propuestas editables, jerarquía, movimiento, redimensionamiento, comentarios, persistencia frente al agente y navegación entre escenas tanto localmente como en un iframe MCP sin acceso a localhost. Con `CRAFT_TEST_BROWSER=1` también verifica la edición real en Chromium, importación desde Studio, navegación HTML sin servidor, PNG, PDF y caché. CI ejecuta los contratos Go/Node en Linux, Windows y macOS; la prueba visual se ejecuta en Chromium sobre Linux.
+
+## Distribución y texto largo (1.9)
+
+En Editar lienzo, «Revisión de distribución» mide texto, botones, inputs e imágenes visibles. Avisa cuando la altura natural del texto supera su caja o cuando contenido de capas hermanas puede solaparse. No compara fondos decorativos ni grupos; las superposiciones intencionales pueden producir avisos. No es un detector completo de accesibilidad, clipping o colisiones entre grupos.
+
+Selecciona una capa y usa **Ajustar altura del texto** para adaptar su caja. **Redistribuir grupo** baja las capas de contenido no protegidas que comparten columna, dejando 16 px de separación; no cambia posiciones con ajustes humanos `x/y`, nodos manuales ni capas bloqueadas. Si seleccionas un grupo, actúa sobre sus hijos directos. No adapta automáticamente el tamaño del grupo o del lienzo. Un conflicto con una posición protegida permanece visible y requiere decisión humana.
+
+Los ajustes se previsualizan como borrador y se guardan mediante el mismo contrato de ediciones humanas. El límite es 24 componentes por guardado; se rechaza un lote mayor sin aplicar cambios parciales. Guardar no significa validar: comprueba el resultado tras recargar. El agente puede inspeccionar los avisos como contenido del navegador; no se añaden capturas ni inferencias automáticas al ciclo de edición.
+
+Studio descarta snapshots tardíos y conserva los borradores cuando llega una revisión nueva. El identificador ordena observaciones de esta conexión; no reemplaza `baseRevision` en las escrituras.
