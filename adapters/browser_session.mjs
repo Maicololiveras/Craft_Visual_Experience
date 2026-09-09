@@ -51,7 +51,17 @@ export class BrowserSession {
    // launch creates a temporary profile. No userDataDir, CDP attachment or storageState.
    this.browser=await chromium.launch({headless:this.mode==='headless',slowMo:this.mode==='visible'?100:0});
    this.context=await this.browser.newContext({viewport,serviceWorkers:'block',acceptDownloads:false});
-   await this.context.route('**/*',route=>{let allowed=false;try{allowed=this.origins.has(httpOrigin(route.request().url()))}catch{}return allowed?route.continue():route.abort()});
+   await this.context.route('**/*',async route=>{
+    let response;
+    try{
+     if(!this.origins.has(httpOrigin(route.request().url())))return await route.abort();
+     // continue() can follow redirects without invoking this handler again.
+     // Never follow a server redirect: register and open its final URL explicitly.
+     response=await route.fetch({maxRedirects:0,timeout:15000});
+     if(response.status()>=300&&response.status()<400&&response.headers().location)return await route.abort();
+     await route.fulfill({response});
+    }catch{await route.abort().catch(()=>{})}finally{await response?.dispose()}
+   });
    // WebSockets are denied; routing HTTP requests does not intercept them.
    if(typeof this.context.routeWebSocket!=='function')throw Error('Playwright 1.48+ is required for WebSocket isolation');
    await this.context.routeWebSocket('**/*',socket=>socket.close());

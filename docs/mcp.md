@@ -54,6 +54,8 @@ Para CI, omite `action` o usa `"action":"run"` con `directionId` y `steps`: abre
 
 ### Inicialización y previews
 
+La sesión de navegador rechaza redirecciones HTTP, incluso dentro del mismo origen, para evitar saltos de red no interceptados por Playwright. Registra y abre directamente la URL final. Usa assets locales: el control de red también aplica a imágenes, scripts y fuentes.
+
 La aplicación envía `appInfo` y `appCapabilities` en `ui/initialize`, luego `ui/notifications/initialized` antes de llamar herramientas. La prueba usa el esquema de MCP Apps 1.7.2. El recurso publica `csp.resourceDomains` derivado exclusivamente de URLs/previews registradas, sin comodines ni dominios tomados de argumentos de herramientas. Si el servidor cambia de puerto/origen, registra las nuevas URLs y vuelve a abrir Studio para que el host recargue su CSP. Las conexiones externas y los iframes anidados quedan deshabilitados.
 
 ### Requisitos
