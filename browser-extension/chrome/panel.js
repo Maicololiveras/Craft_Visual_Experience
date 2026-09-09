@@ -11,19 +11,22 @@ function render(){
  const chosen=session?.directions.find(d=>d.id===review?.directionId);
  const editing=chosen&&review.revision===session.revision&&!showChoices;
  $('explore').hidden=!!editing;$('editor').hidden=!editing;
- $('step1').removeAttribute('aria-current');$('step2').removeAttribute('aria-current');$(editing?'step2':'step1').setAttribute('aria-current','step');
+ for(const id of ['step1','step2','step3','step4'])$(id).removeAttribute('aria-current');
+ const stage=session?.workflow?.stage;const step=stage==='design_approved'||stage==='implementation_spec_ready'?'step3':stage==='implementing'||stage==='validating'||stage==='completed'?'step4':editing?'step2':'step1';$(step).setAttribute('aria-current','step');
  $('empty').hidden=!!session;$('directions').replaceChildren();
  for(const [i,d] of (session?.directions||[]).entries()){
   const card=node('article','','direction');
   if(d.preview){const img=document.createElement('img');const u=new URL(d.preview);if(['http:','https:'].includes(u.protocol)){img.src=u.href;img.alt='Previsualización de '+d.title;card.append(img)}}
   card.append(node('span','DIRECCIÓN 0'+(i+1),'eyebrow'),node('h2',d.title),node('p',d.description),node('small',d.tradeoff));
-  const choose=node('button','Elegir esta dirección →','primary');choose.onclick=guard(async()=>{await request('craft-select',{directionId:d.id});showChoices=false;await load()});card.append(choose);$('directions').append(card);
+  const choose=node('button','Elegir esta dirección →','primary');choose.onclick=guard(async()=>{await request('craft-select',{directionId:d.id,eventId:crypto.randomUUID()});showChoices=false;await request('craft-session');await load()});card.append(choose);$('directions').append(card);
  }
  if(!editing)return;
  $('directionTitle').textContent=chosen.title;$('views').replaceChildren();
+ $('reviewLead').textContent=chosen.views.length?'Compara todas las vistas y estados. Comenta lo que quieras iterar o aprueba la revisión completa.':'Dirección guardada. El agente ya puede generar el mapa completo de vistas con el binario.';
  for(const v of chosen.views){const b=node('button',v.title);b.setAttribute('aria-pressed',String(v.id===review.viewId));b.onclick=guard(async()=>{await request('craft-view',{viewId:v.id});await load();note(review.native?'Vista capturada. Puedes revisarla y comentar.':'Vista abierta. Ya puedes señalar un elemento.')});$('views').append(b)}
- $('annotate').hidden=!!review.native;$('nativePreview').hidden=!review.native;
- if(review.native){$('nativeImage').hidden=!review.capture?.preview;if(review.capture?.preview)$('nativeImage').src=review.capture.preview;$('nativeTerminal').textContent=review.capture?.textPreview||'';$('nativeTerminal').hidden=!review.capture?.textPreview;$('nativeArtifact').textContent=review.capture?.artifact||''}
+ const selected=chosen.views.find(v=>v.id===review.viewId);const embedded=!!review.native||!!review.card;
+ $('annotate').hidden=embedded||!selected;$('nativePreview').hidden=!embedded;
+ if(embedded){const preview=review.capture?.preview||selected?.preview;$('nativeImage').hidden=!preview;if(preview)$('nativeImage').src=preview;const terminal=review.capture?.textPreview||selected?.textPreview||'';$('nativeTerminal').textContent=terminal;$('nativeTerminal').hidden=!terminal;$('nativeArtifact').textContent=review.capture?.artifact||''}
  $('findings').replaceChildren();
  const findings=(session.agentFindings||[]).filter(f=>f.directionId===chosen.id&&f.revision===session.revision);
  $('approve').hidden=!findings.length;
@@ -38,7 +41,7 @@ function render(){
  $('count').textContent='· '+scoped.length;$('comments').replaceChildren();
  if(!scoped.length)$('comments').append(node('p','Todavía no hay comentarios. Abre una vista para empezar.','lead'));
  for(const c of scoped){const item=node('article','','comment');item.append(node('small',(chosen.views.find(v=>v.id===c.viewId)?.title||c.viewId)+' · '+(c.status==='submitted'?'Enviado':'Pendiente')),node('p',c.text));$('comments').append(item)}
- $('submit').disabled=!scoped.some(c=>c.status==='open');$('continue').disabled=scoped.some(c=>c.status==='open');
+ $('submit').disabled=!scoped.some(c=>c.status==='open');$('continue').disabled=!chosen.views.length||scoped.some(c=>c.status==='open')||stage==='changes_requested';
 }
 $('connect').onclick=guard(async()=>{await request('craft-session');showChoices=false;await load();note('Proyecto conectado.')});
 $('back').onclick=()=>{showChoices=true;render()};
@@ -52,7 +55,7 @@ async function send(kind){
  try{await request('craft-submit',{kind,eventId});await load();note('Guardado para el agente. Pi lo recibe si /craft-listen está activo.')}finally{render()}
 }
 $('submit').onclick=guard(()=>send('feedback.submitted'));
-$('continue').onclick=guard(()=>send('implementation.requested'));
+$('continue').onclick=guard(()=>send('design.approved'));
 api.storage.onChanged.addListener(()=>load().catch(e=>note(e.message)));
 load().catch(e=>note(e.message));
 

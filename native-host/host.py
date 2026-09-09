@@ -13,7 +13,7 @@ def dispatch(message, root):
     if message.get('type') != 'event':
         raise ValueError('Operación desconocida')
     event = message.get('event', {})
-    if event.get('kind') not in ['direction.selected', 'comments.saved', 'feedback.submitted', 'implementation.requested']:
+    if event.get('kind') not in ['direction.selected', 'comments.saved', 'feedback.submitted', 'design.approved', 'implementation.requested']:
         raise ValueError('Evento desconocido')
     if event.get('projectId') != session['projectId'] or event.get('revision') != session['revision']:
         raise ValueError('El proyecto cambió; actualiza el panel')
@@ -32,7 +32,7 @@ def dispatch(message, root):
             raise ValueError('Comentario de otra vista o revisión')
     if event['kind'] == 'feedback.submitted' and not comments:
         raise ValueError('No hay comentarios para enviar')
-    if event['kind'] == 'implementation.requested' and comments:
+    if event['kind'] in ['design.approved', 'implementation.requested'] and comments:
         raise ValueError('Envía primero los comentarios pendientes')
     event_id = event.get('id', '')
     uuid.UUID(event_id)

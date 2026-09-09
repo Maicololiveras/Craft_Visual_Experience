@@ -24,13 +24,13 @@ Incluye adaptadores acotados para Windows, Android, iOS Simulator y TUI. Su pres
 
 ## Craft Studio: elige, comenta y continúa
 
-La extensión propia para **Chrome/Edge** abre un panel nativo con dos etapas: primero comparas propuestas visuales, después recorres las vistas de la elegida y comentas elementos de la página.
+La extensión propia para **Chrome/Edge** hace visible el flujo completo: compara tres direcciones, revisa todas las vistas de la elegida, permite comentar cada card y congela la revisión antes de construir.
 
 ![Bocetos comparables de las tres propuestas incluidas en Craft Studio](docs/previews/Brisa-directions.svg)
 
 Las tarjetas usan estos bocetos ilustrativos; cada una abre el prototipo navegable correspondiente.
 
-**Enviar comentarios** los entrega al proyecto mediante Native Messaging. Con `/craft-listen`, Pi recibe la revisión automáticamente. **Seguir a implementación** envía una petición distinta para construir la propuesta elegida. El agente debe estar abierto y escuchando.
+**Enviar comentarios** abre una nueva revisión mediante Native Messaging. Con `/craft-listen`, Pi recibe la revisión automáticamente. **Aprobar diseño y preparar implementación** congela la revisión y habilita el contrato determinístico para el stack real. El agente debe estar abierto y escuchando.
 
 [Instalar Craft Studio y el puente local](docs/studio.md) · [Contrato para agentes](skills/craft-visual-experience/references/studio.md)
 

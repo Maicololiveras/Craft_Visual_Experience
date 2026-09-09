@@ -28,6 +28,31 @@ Prompt inicial:
 Usa craft-visual-experience. Explora este proyecto con Codegraft y lee .codegraft/PROJECT.md y NOTES.md. Conserva la UI/TUI existente y sus componentes. Necesito agregar [componente]. Captura la vista actual, muestra la adición en su contexto y revisa tú mismo el prototipo. Registra hallazgos con evidencia; solicita aprobación únicamente para implementar mejoras adicionales al alcance pedido.
 ```
 
+## Generar el diseño con pocos tokens
+
+El agente describe intención y contenido en JSON compacto; el binario construye siempre los artefactos visuales y controla el orden del flujo:
+
+```sh
+./dist/codegraft shape --project . --spec design.json --base-url http://127.0.0.1:4173
+./dist/codegraft select --project . --direction focus
+./dist/codegraft screens --project . --spec screens.json --base-url http://127.0.0.1:4173
+./dist/codegraft workflow --project .
+```
+
+`shape` produce exactamente tres direcciones comparables como SVG. `screens` produce todas las cards de la dirección elegida; para TUI crea ANSI real, no una falsa terminal web. Cada envío de comentarios mueve el flujo a `changes_requested`; volver a ejecutar `screens` incrementa la revisión. Después de aprobar la revisión actual:
+
+Para recorrer una TUI generada en una terminal o pane tmux ejecuta `./dist/codegraft preview-tui --project .`; acepta siguiente, anterior, número de vista y salir.
+
+```sh
+./dist/codegraft implementation --project . --stack react
+./dist/codegraft stage --project . --event implementation.started
+./dist/codegraft stage --project . --event validation.started
+./dist/codegraft compare --project . --approved approved.png --actual runtime.png
+./dist/codegraft stage --project . --event validation.passed
+```
+
+El contrato `.codegraft/IMPLEMENTATION.md` traduce las vistas al stack detectado y obliga a registrar documentación oficial, estados, pruebas y evidencia. `compare` genera diff y métricas determinísticas; el agente sigue siendo responsable de interpretar si una diferencia es correcta.
+
 ## Hacer que el agente navegue la web
 
 Instala Playwright en el proyecto de prueba y su Chromium. Define `.craft/session.json` con las vistas del prototipo y prepara un flujo:

@@ -1,3 +1,10 @@
+# 1.3.0
+
+- Pipeline determinístico `shape → select → screens → approve → implementation → compare` controlado por el binario Go.
+- Tres direcciones SVG, cards completas por revisión y previsualizador TUI ANSI ejecutable sin plantillas generadas por el agente.
+- Máquina de estados durable, comentarios por card, selección persistida y aprobación de la revisión actual.
+- Contrato de implementación por stack y comparación píxel a píxel con evidencia.
+
 # 1.2.0
 
 - Motor Go: explorador incremental, baseline/alcance, host nativo y miniaturas cacheadas.

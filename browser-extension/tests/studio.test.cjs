@@ -8,11 +8,11 @@ test('studio keeps feedback pending on disconnect and isolates direction/revisio
  const call=(type,extra={},sender=panel)=>new Promise(r=>listener({type,...extra},sender,r));
  assert.equal((await call('craft-session',{}, {id:'test',tab:{id:1}})).ok,false);
  assert.equal((await call('craft-session')).ok,true);
- await call('craft-select',{directionId:'a'});await call('craft-view',{viewId:'home'});
+ await call('craft-select',{directionId:'a',eventId:webcrypto.randomUUID()});await call('craft-view',{viewId:'home'});
  await call('vf-save',{comment:{text:'Contraste',capture:false}},{id:'test',tab:{id:1}});
- assert.equal(data.comments[0].viewId,'home');assert.equal((await call('craft-select',{directionId:'b'})).ok,false);
+ assert.equal(data.comments[0].viewId,'home');assert.equal((await call('craft-select',{directionId:'b',eventId:webcrypto.randomUUID()})).ok,false);
  assert.equal((await call('craft-submit',{kind:'implementation.requested',eventId:webcrypto.randomUUID()})).ok,false);
  fail=true;assert.equal((await call('craft-submit',{kind:'feedback.submitted',eventId:webcrypto.randomUUID()})).ok,false);assert.equal(data.comments[0].status,'open');
- fail=false;assert.equal((await call('craft-submit',{kind:'feedback.submitted',eventId:webcrypto.randomUUID()})).ok,true);assert.equal(data.comments[0].status,'submitted');assert.equal(events.length,1);
+ fail=false;assert.equal((await call('craft-submit',{kind:'feedback.submitted',eventId:webcrypto.randomUUID()})).ok,true);assert.equal(data.comments[0].status,'submitted');assert.equal(events.length,2);
  data.craftSession.revision='r2';assert.equal((await call('craft-submit',{kind:'implementation.requested',eventId:webcrypto.randomUUID()})).ok,false);
 });

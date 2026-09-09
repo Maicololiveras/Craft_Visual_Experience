@@ -31,11 +31,13 @@ func ID() string {
 }
 
 type View struct {
-	Surface string `json:"surface,omitempty"`
-	Target  string `json:"target,omitempty"`
-	ID      string `json:"id"`
-	Title   string `json:"title"`
-	URL     string `json:"url"`
+	Surface     string `json:"surface,omitempty"`
+	Target      string `json:"target,omitempty"`
+	Preview     string `json:"preview,omitempty"`
+	TextPreview string `json:"textPreview,omitempty"`
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	URL         string `json:"url,omitempty"`
 }
 type Direction struct {
 	ID    string `json:"id"`
@@ -172,7 +174,7 @@ func persistEvent(root string, event map[string]any) (map[string]any, error) {
 		if !reflect.DeepEqual(old, event) {
 			return nil, errors.New("ID reutilizado con contenido distinto")
 		}
-		return map[string]any{"ok": true, "id": id, "delivery": "persisted"}, nil
+		return map[string]any{"ok": true, "id": id, "delivery": "persisted", "duplicate": true}, nil
 	}
 	record := map[string]any{}
 	for k, v := range event {
@@ -255,6 +257,9 @@ func Dispatch(root string, message map[string]any) (map[string]any, error) {
 			}
 		}
 		raw["agentFindings"] = current
+		if workflow, err := LoadWorkflow(root); err == nil {
+			raw["workflow"] = workflow
+		}
 		return map[string]any{"ok": true, "session": raw}, nil
 	}
 	if stringField(message, "type") != "event" {
@@ -328,7 +333,7 @@ func Dispatch(root string, message map[string]any) (map[string]any, error) {
 		event["approvedFindings"] = snapshots
 		return persistEvent(root, event)
 	}
-	if kind != "direction.selected" && kind != "comments.saved" && kind != "feedback.submitted" && kind != "implementation.requested" {
+	if kind != "direction.selected" && kind != "comments.saved" && kind != "feedback.submitted" && kind != "design.approved" && kind != "implementation.requested" {
 		return nil, errors.New("evento desconocido")
 	}
 	comments := []any{}
@@ -355,10 +360,34 @@ func Dispatch(root string, message map[string]any) (map[string]any, error) {
 	if kind == "feedback.submitted" && len(comments) == 0 {
 		return nil, errors.New("no hay comentarios")
 	}
-	if kind == "implementation.requested" && len(comments) > 0 {
+	if (kind == "design.approved" || kind == "implementation.requested") && len(comments) > 0 {
 		return nil, errors.New("envía primero los comentarios")
 	}
-	return persistEvent(root, event)
+	if !uuidPattern.MatchString(stringField(event, "id")) {
+		return nil, errors.New("ID inválido")
+	}
+	eventPath := filepath.Join(root, ".craft", "events", stringField(event, "id")+".json")
+	if _, statErr := os.Stat(eventPath); statErr == nil {
+		return persistEvent(root, event)
+	}
+	workflowKind := kind
+	if kind == "implementation.requested" {
+		workflowKind = "design.approved"
+	}
+	if err := ValidateReviewEvent(root, workflowKind, direction, len(comments)); err != nil {
+		return nil, err
+	}
+	result, err := persistEvent(root, event)
+	if err != nil {
+		return nil, err
+	}
+	if duplicate, _ := result["duplicate"].(bool); duplicate {
+		return result, nil
+	}
+	if err = ApplyReviewEvent(root, workflowKind, direction, len(comments)); err != nil {
+		return nil, err
+	}
+	return result, nil
 }
 func Serve(root string, r io.Reader, w io.Writer) error {
 	for {

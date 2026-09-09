@@ -30,7 +30,7 @@ pi install .
 
 Reinicia Pi, abre el proyecto y ejecuta `/craft-listen`. El comando escucha el proyecto actual hasta cerrar/cambiar la sesión o ejecutar `/craft-stop`. Para probar directamente el checkout: `pi -e ./extensions/craft-review.ts`.
 
-En Chrome: icono de Craft → **Abrir Craft Studio** → **Conectar proyecto**. Elige una dirección, abre Inicio/Detalle/Crear, pulsa **Señalar un elemento**, guarda el comentario y pulsa **Enviar comentarios**. El agente recibe una petición de revisión con la ruta del evento. Tras revisar, **Seguir a implementación** le solicita implementar la propuesta elegida.
+En Chrome: icono de Craft → **Abrir Craft Studio** → **Conectar proyecto**. Elige una de las tres direcciones; la selección se persiste para el agente. Este genera todas las vistas con `codegraft screens`. Abre cada card, comenta y pulsa **Enviar comentarios** para solicitar una nueva revisión. Cuando no haya comentarios pendientes, **Aprobar diseño y preparar implementación** congela la revisión y permite generar el contrato de código.
 
 El agente debe actualizar `revision` al cambiar el diseño. Pulsa Conectar proyecto para recuperar esa nueva revisión. Los ejemplos son ilustrativos: en un producto nuevo el agente genera sus propuestas, URLs y vistas específicas.
 
@@ -44,12 +44,14 @@ Para desinstalar: elimina la extensión, la entrada `Software\Google\Chrome\Nati
 
 ## Contrato y límites
 
-- `.craft/session.json`: proyecto, revisión, propuestas con imagen y vistas HTTP(S).
+- `.craft/session.json`: proyecto, revisión, tres propuestas y cards web, móvil, escritorio o TUI; también puede registrar vistas ejecutables/capturables.
+- `.codegraft/workflow.json`: etapa, dirección, revisión aprobada, comentarios pendientes e historial de transiciones.
+- `.codegraft/IMPLEMENTATION.md`: contrato determinístico entre diseño aprobado y stack real.
 - `.craft/events/<UUID>.json`: evento persistido, con comentarios y referencias a sus vistas.
 - `.craft/handled/<UUID>.json`: Pi encoló la petición; no demuestra que haya terminado de implementarla.
 - Un comentario pertenece a proyecto + dirección + vista + revisión. No se envían comentarios de otras revisiones.
 - Hay un máximo de 20 comentarios locales, compartido con el popup clásico. Tras exportar o enviar los que quieras conservar puedes vaciarlos desde ese popup.
-- El panel no modifica CSS directamente: los cambios los aplica el agente y luego se revisan. No es un editor de diseño tipo Figma.
+- El panel no modifica CSS directamente: conserva comentarios por card/vista y el agente regenera la siguiente revisión. No es un editor de píxeles tipo Figma.
 - Firefox conserva la extensión clásica de anotación/exportación, sin este panel/puente.
 - Las vistas nativas registradas se capturan con el adaptador Go/Python y se comentan por vista. Chrome no permite inyección en páginas internas ni tiendas. Los cambios de ruta exigen abrir la vista correspondiente desde el panel; no se atribuyen silenciosamente a la vista anterior.
 - Pi debe estar abierto y escuchando. Otros hosts necesitan adaptar la bandeja de eventos a sus mecanismos de ejecución.

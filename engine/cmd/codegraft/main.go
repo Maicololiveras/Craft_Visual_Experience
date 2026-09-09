@@ -27,6 +27,12 @@ func run() error {
 	}
 	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	root := flags.String("project", ".", "Project root")
+	spec := flags.String("spec", "", "Compact JSON input specification")
+	baseURL := flags.String("base-url", "", "HTTP origin serving the project")
+	stack := flags.String("stack", "", "Implementation stack")
+	event := flags.String("event", "", "Workflow event")
+	approved := flags.String("approved", "", "Approved reference image")
+	actual := flags.String("actual", "", "Actual runtime image")
 	direction := flags.String("direction", "", "Direction ID")
 	view := flags.String("view", "", "View ID")
 	text := flags.String("text", "", "Finding text")
@@ -36,6 +42,50 @@ func run() error {
 		return e
 	}
 	switch args[0] {
+	case "shape":
+		v, e := core.Shape(*root, *spec, *baseURL)
+		if e != nil {
+			return e
+		}
+		return emit(v)
+	case "select":
+		v, e := core.SelectDirection(*root, *direction)
+		if e != nil {
+			return e
+		}
+		return emit(v)
+	case "screens":
+		v, e := core.RenderScreens(*root, *spec, *baseURL)
+		if e != nil {
+			return e
+		}
+		return emit(v)
+	case "preview-tui":
+		return core.RunTUIPreview(*root, os.Stdin, os.Stdout)
+	case "implementation":
+		v, e := core.GenerateImplementation(*root, *stack)
+		if e != nil {
+			return e
+		}
+		return emit(v)
+	case "stage":
+		v, e := core.MarkStage(*root, *event)
+		if e != nil {
+			return e
+		}
+		return emit(v)
+	case "workflow":
+		v, e := core.LoadWorkflow(*root)
+		if e != nil {
+			return e
+		}
+		return emit(v)
+	case "compare":
+		v, e := core.CompareVisual(*root, *approved, *actual)
+		if e != nil {
+			return e
+		}
+		return emit(v)
 	case "explore":
 		v, e := core.Explore(*root)
 		if e != nil {
@@ -69,6 +119,6 @@ func run() error {
 	case "native":
 		return core.Serve(*root, os.Stdin, os.Stdout)
 	default:
-		return fmt.Errorf("commands: explore, check-scope, finding, findings, native")
+		return fmt.Errorf("commands: explore, shape, select, screens, preview-tui, implementation, workflow, stage, compare, check-scope, finding, findings, native")
 	}
 }

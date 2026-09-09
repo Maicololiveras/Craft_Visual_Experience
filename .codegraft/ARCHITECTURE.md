@@ -12,7 +12,7 @@ Construir y evolucionar interfaces web, escritorio, móvil y TUI con el agente y
 |---|---|---|
 | Skill y referencias | `skills/craft-visual-experience/` | Descubrimiento, preservación del diseño, propuestas, revisión y límites del agente |
 | Extensión Chrome/Edge | `browser-extension/chrome/` | Tarjetas de propuestas; vistas de la dirección elegida; comentarios humanos; hallazgos del agente; aprobación explícita |
-| Motor Go | `engine/cmd/codegraft/`, `engine/internal/core/` | Exploración incremental, inventario MD/JSON, baseline y verificación de alcance, hallazgos con evidencia, Native Messaging, miniaturas cacheadas |
+| Motor Go | `engine/cmd/codegraft/`, `engine/internal/core/` | Exploración incremental, máquina de estados, render determinístico de direcciones/cards/TUI, contrato de implementación, diff visual, alcance, hallazgos y Native Messaging |
 | Adaptador Pi | `extensions/craft-review.ts` | Escucha eventos persistidos y encola revisión, implementación o hallazgos aprobados; no ejecuta borradores |
 | Navegador del agente | `adapters/browser_review.mjs` | Recorrido Playwright por vistas declaradas, acciones acotadas, expectativas y capturas con metadatos |
 | Screenview Lite propio | `adapters/screenview_lite.py` | Windows HWND/enfoque/captura, Android ADB, iOS Simulator, TUI tmux; devuelve capacidades y evidencia |
@@ -37,6 +37,11 @@ Rust sigue siendo una alternativa si un perfil de rendimiento identifica un cuel
 | `.codegraft/evidence/` | Capturas originales, ANSI y metadatos | Evidencia nueva por ID; no versionar datos de aplicaciones por defecto |
 | `.codegraft/thumbnails/` | JPEG pequeños para el panel | Caché por hash; no reemplaza evidencia original |
 | `.codegraft/findings/` | Comentarios del agente con autor, vista, revisión y hash de evidencia | Propuesta separada de aprobación |
+| `.codegraft/design-spec.json` | Intención compacta y tres direcciones normalizadas | `shape` valida y normaliza; no contiene dibujo manual |
+| `.codegraft/screen-spec.json` | Mapa completo de pantallas, contenido y estados | El agente cambia esta especificación entre revisiones |
+| `.codegraft/cards/` | SVG de direcciones/pantallas o ANSI TUI | Regenerado por el binario, nunca por tokens de plantilla |
+| `.codegraft/workflow.json` | Etapa, selección, revisión aprobada e historial | Solo transiciones válidas del motor/eventos nativos |
+| `.codegraft/IMPLEMENTATION.md` | Contrato de traducción al stack y definición de terminado | Solo después de aprobar la revisión actual |
 | `.craft/session.json` | Propuestas y vistas del proyecto actual | Revisión explícita al modificar diseño |
 | `.craft/events/` | Entregas y aprobaciones de revisión | Archivos completos, UUID e idempotencia por contenido |
 | `.craft/handled/` | Pi encoló el evento | No significa que el cambio esté implementado o verificado |
@@ -56,7 +61,9 @@ El explorador es estático y heurístico, no un compilador ni una reconstrucció
 
 ## Flujo para proyecto nuevo
 
-Definir la tarea → producir 2–3 alternativas comparables → agente inspecciona las tarjetas y prototipos → corrige problemas observables del prototipo → persona elige → recorrer vistas/estados → implementar tras la acción correspondiente. Las tarjetas son evidencia de dirección visual, no prueba suficiente del funcionamiento.
+El agente entrega un `design.json` compacto → `shape` produce exactamente tres alternativas comparables → la persona elige y el motor persiste `direction.selected` → el agente entrega `screens.json` → `screens` produce todas las cards de la revisión → persona/agente comentan → `feedback.submitted` abre la siguiente revisión o `design.approved` la congela → `implementation` crea el contrato del stack → implementación → captura real y `compare` → validación. Las tarjetas son evidencia de dirección visual, no prueba suficiente del funcionamiento.
+
+Estados válidos: `discovered → directions_ready → direction_selected → reviewing ↔ changes_requested → design_approved → implementation_spec_ready → implementing → validating → completed`. No se puede crear el contrato antes de aprobar, aprobar con comentarios pendientes ni validar antes de iniciar implementación.
 
 ## Contrato de revisión del agente
 

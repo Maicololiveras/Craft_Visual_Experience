@@ -10,6 +10,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -183,5 +184,95 @@ func TestApprovalPinsShownFindingAndTerminalPreview(t *testing.T) {
 	json.Unmarshal(b, &saved)
 	if len(saved.Approved) != 1 || saved.Approved[0].Text != "Original finding" {
 		t.Fatal("approval did not pin original text")
+	}
+}
+
+func TestDeterministicDesignWorkflowAndImplementationContract(t *testing.T) {
+	root := t.TempDir()
+	design := `{"schema":"craft.design.v1","projectId":"daily-craft","title":"Daily Craft","summary":"Plan and review focused work.","mode":"new","platform":"web","primaryAction":"Start focus","features":["Today","Projects","Review"],"brand":{"accent":"#D96C47","tone":"calm"}}`
+	put(t, filepath.Join(root, "design.json"), design)
+	w, err := Shape(root, filepath.Join(root, "design.json"), "http://127.0.0.1:4173")
+	if err != nil || w.Stage != StageDirectionsReady {
+		t.Fatalf("shape: %+v %v", w, err)
+	}
+	var session map[string]any
+	b, _ := os.ReadFile(filepath.Join(root, ".craft", "session.json"))
+	if json.Unmarshal(b, &session) != nil || len(session["directions"].([]any)) != 3 {
+		t.Fatal("shape did not produce exactly three directions")
+	}
+	if _, err = SelectDirection(root, "missing"); err == nil {
+		t.Fatal("accepted a direction outside the review session")
+	}
+	if w, err = SelectDirection(root, "focus"); err != nil || w.Stage != StageDirectionSelected {
+		t.Fatalf("select: %+v %v", w, err)
+	}
+	screens := `{"schema":"craft.screens.v1","screens":[{"id":"today","title":"Today","kind":"primary","headline":"Protect your attention","description":"One plan, visible at a glance.","primary":"Start focus","items":["Write proposal","Review notes"],"states":["empty","ready","focused"]},{"id":"projects","title":"Projects","kind":"supporting","headline":"Everything in motion","description":"See active work without losing context.","primary":"Open project","items":["Craft","Launch"],"states":["loading","ready","error"]}]}`
+	put(t, filepath.Join(root, "screens.json"), screens)
+	if w, err = RenderScreens(root, filepath.Join(root, "screens.json"), "http://127.0.0.1:4173"); err != nil || w.Stage != StageReviewing || w.Revision != 1 {
+		t.Fatalf("screens: %+v %v", w, err)
+	}
+	if err = ApplyReviewEvent(root, "feedback.submitted", "focus", 2); err != nil {
+		t.Fatal(err)
+	}
+	if w, err = RenderScreens(root, filepath.Join(root, "screens.json"), "http://127.0.0.1:4173"); err != nil || w.Revision != 2 {
+		t.Fatalf("revision: %+v %v", w, err)
+	}
+	if err = ApplyReviewEvent(root, "design.approved", "focus", 0); err != nil {
+		t.Fatal(err)
+	}
+	if w, err = GenerateImplementation(root, "react"); err != nil || w.Stage != StageSpecReady {
+		t.Fatalf("implementation: %+v %v", w, err)
+	}
+	contract, err := ReadImplementation(root)
+	if err != nil || !bytes.Contains(contract, []byte("Approved visual revision: **r2**")) || !bytes.Contains(contract, []byte("Required research record")) {
+		t.Fatal("implementation contract is incomplete", err)
+	}
+}
+
+func TestTUIIsARealTerminalArtifact(t *testing.T) {
+	root := t.TempDir()
+	design := `{"projectId":"terminal-craft","title":"Terminal Craft","summary":"Operate projects from a keyboard.","mode":"new","platform":"tui","primaryAction":"Run","features":["Jobs"],"brand":{"accent":"#6DAA7F","tone":"technical"}}`
+	put(t, filepath.Join(root, "design.json"), design)
+	if _, err := Shape(root, filepath.Join(root, "design.json"), "http://127.0.0.1:4173"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SelectDirection(root, "command"); err != nil {
+		t.Fatal(err)
+	}
+	put(t, filepath.Join(root, "screens.json"), `{"screens":[{"id":"jobs","title":"Jobs","kind":"primary","headline":"Running jobs","description":"Inspect and control execution.","primary":"Run job","items":["build","test"],"states":["idle","running","failed"]}]}`)
+	if _, err := RenderScreens(root, filepath.Join(root, "screens.json"), "http://127.0.0.1:4173"); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(root, ".codegraft", "cards", "screens", "r1", "jobs.ansi"))
+	if err != nil || !bytes.Contains(b, []byte("\x1b[2J")) || !bytes.Contains(b, []byte("[Enter] Run job")) {
+		t.Fatal("missing deterministic ANSI TUI artifact", err)
+	}
+	var preview bytes.Buffer
+	if err = RunTUIPreview(root, strings.NewReader("q\n"), &preview); err != nil || !strings.Contains(preview.String(), "Running jobs") {
+		t.Fatal("executable TUI preview failed", err)
+	}
+}
+
+func TestVisualComparisonProducesEvidence(t *testing.T) {
+	root := t.TempDir()
+	approved := image.NewRGBA(image.Rect(0, 0, 4, 4))
+	actual := image.NewRGBA(image.Rect(0, 0, 4, 4))
+	actual.Set(1, 1, color.White)
+	for path, im := range map[string]image.Image{"approved.png": approved, "actual.png": actual} {
+		out, err := os.Create(filepath.Join(root, path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = png.Encode(out, im); err != nil {
+			t.Fatal(err)
+		}
+		out.Close()
+	}
+	comparison, err := CompareVisual(root, filepath.Join(root, "approved.png"), filepath.Join(root, "actual.png"))
+	if err != nil || comparison.ChangedPixels != 1 || comparison.ChangedPercent != 6.25 {
+		t.Fatalf("comparison: %+v %v", comparison, err)
+	}
+	if _, err = os.Stat(filepath.Join(root, comparison.DiffArtifact)); err != nil {
+		t.Fatal("diff evidence missing", err)
 	}
 }
