@@ -91,7 +91,7 @@ This profile is a deterministic baseline. Before coding, the agent must inspect 
 - Every approved view and state has an implementation owner and observable acceptance criterion.
 - The primary journey works with real controls and state transitions.
 - The affected view and one neighboring view are captured from the running application.
-- `codegraft check-scope` reports no unexplained source changes outside the declared paths.
+- codegraft check-scope reports no unexplained source changes outside the declared paths.
 - Runtime evidence is compared with the approved revision; material differences are resolved or explicitly accepted.
 - Tests for the stack and the approved journey pass in the declared environment.
 `, design.Title, w.Revision, w.SelectedDirection, profile.Name, design.Summary, design.PrimaryAction, profile.Structure, profile.Components, profile.Styling, profile.Testing, profile.Runtime, mapping.String())
