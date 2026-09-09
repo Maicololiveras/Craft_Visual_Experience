@@ -20,5 +20,6 @@ test('Studio ignores late snapshots while preserving deferred human edits',()=>{
  assert.equal(vm.runInContext('session.revision',env),'r2');
  vm.runInContext(`editPatches.set('title',{text:'humano'});hydrate({directions:[],revision:'r3',snapshot:{source:'test',sequence:5}});hydrate({directions:[],revision:'r2',snapshot:{source:'test',sequence:4}});`,env);
  assert.equal(vm.runInContext('deferredSession.revision',env),'r3');assert.equal(vm.runInContext("editPatches.get('title').text",env),'humano');
- vm.runInContext('editPatches.clear();hydrate(deferredSession)',env);assert.equal(vm.runInContext('session.revision',env),'r3');
+ vm.runInContext("editPatches.clear();hydrate({directions:[],revision:'r2',snapshot:{source:'test',sequence:4}})",env);assert.equal(vm.runInContext('session.revision',env),'r3');assert.equal(vm.runInContext('deferredSession',env),null,'applying the saved revision must resume automatic refresh');
+ vm.runInContext("hydrate({directions:[],revision:'r4',snapshot:{source:'test',sequence:6}})",env);assert.equal(vm.runInContext('session.revision',env),'r4');
 });

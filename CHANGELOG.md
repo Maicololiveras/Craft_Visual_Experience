@@ -2,6 +2,7 @@
 
 - Studio detecta desbordes de texto y posibles solapamientos con medidas del navegador. Añade ajuste explícito de altura y redistribución del grupo que conserva posiciones manuales y capas bloqueadas, sin llamadas al modelo.
 - Proyecto activo visible y `craft_project status` para distinguir conexión MCP, ruta fijada y motor disponible. Una ruta de binario explícita inválida ya no cae silenciosamente en `go run`.
+- Al guardar durante una actualización concurrente, Studio aplica el snapshot más reciente y libera la pausa de refresco: las revisiones siguientes vuelven a aparecer. Regresión determinística y diagnóstico del lienzo ante fallos.
 - Lecturas de sesión serializadas con las escrituras y snapshots ordenados para impedir que respuestas tardías reemplacen revisiones recientes o borradores humanos.
 - Resolución del ejecutable compartida por construcción, MCP y pruebas; esperas por etapa/vista hidratada y diagnóstico del panel aislado cuando falla.
 - `npm run test:all` reúne validación de paquete, Python, Go y recorridos Chromium. CI ejecuta la suite de navegador en Linux y Windows; no equivale a validar adaptadores nativos.
