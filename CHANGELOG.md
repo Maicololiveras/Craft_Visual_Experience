@@ -1,3 +1,8 @@
+# 1.7.2
+
+- Icono de extensión basado en la cinta verde del logo de Craft, con fondo transparente y tamaños PNG de 16, 32, 48 y 128 px.
+- Iconos registrados para la barra de herramientas y el gestor de extensiones en Chrome/Edge (1.5.1) y Firefox (1.0.1); paquete Chrome actualizado.
+
 # 1.7.1
 
 - Studio muestra el botón SVG en Biblioteca para versiones web y permite descargar el resumen vectorial archivado de la primera vista.

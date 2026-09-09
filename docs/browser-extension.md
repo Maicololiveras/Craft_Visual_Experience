@@ -40,10 +40,16 @@ No actúa sobre páginas internas del navegador, tiendas ni aplicaciones nativas
 python scripts/package_extension.py
 ```
 
-Produce `dist/visual-feedback-extension.zip`. El ZIP contiene las carpetas Chrome y Firefox, documentación y pruebas; extrae y carga la carpeta del navegador.
+Produce `dist/craft-studio-chrome.zip` para Chrome/Edge y `dist/visual-feedback-firefox.zip` para Firefox. Cada ZIP tiene `manifest.json` en su raíz; extrae y carga esa carpeta. `dist/visual-feedback-extension.zip` es una copia del paquete Chrome por compatibilidad.
 
 [Documentación técnica y fuentes oficiales](../browser-extension/LEEME.md).
 
 ## Studio compartido v1.5
 
 Tras iniciar `craft_studio` con `action: local`, el botón **Abrir Studio compartido** abre la misma revisión usada por MCP. Recompila y registra el host nativo actualizado, luego recarga la extensión. Sus borradores se guardan en el proyecto; los del panel clásico permanecen locales hasta enviarlos. Consulta [el flujo completo](open-design-studio.md).
+
+## Icono de Craft
+
+La cinta plegada verde de [nuestro logo](previews/Craft-hero.png) identifica la extensión, sin texto y con fondo transparente. Cada carpeta `icons/` contiene PNG de 16, 32, 48 y 128 px; el manifiesto los registra en `icons` y `action.default_icon`.
+
+Para ver el icono tras actualizar los archivos locales, abre `chrome://extensions` (o `edge://extensions`), pulsa **Recargar** en Craft y fija la extensión en la barra. No requiere nuevos permisos.
