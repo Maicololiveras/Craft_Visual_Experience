@@ -42,6 +42,8 @@ El agente decide qué estructura o estilo aplicar y registra los IDs en `design.
 
 `shape` y `screens` archivan automáticamente la especificación y sus recursos; editar también archiva la versión anterior. **Biblioteca** abre versiones y recupera una de la misma dirección como revisión nueva. Nunca retrocede la aprobación ni elimina versiones anteriores. Las alternativas iniciales se conservan como especificación de las tres direcciones con una previsualización de la primera; recuperar vistas requiere un artefacto posterior a la selección.
 
+Cada versión web ofrece los botones **HTML**, **SVG**, **PNG**, **PDF** y **JSON** en **Biblioteca**; las versiones TUI ofrecen **ANSI**, **JSON** y **SVG**. Pulsa el formato para preparar la descarga. En hosts MCP embebidos, usa después el enlace **Descargar**.
+
 | Formato | Contenido y requisitos |
 |---|---|
 | HTML | Archivo autónomo, con todas las vistas navegables y datos locales de ejemplo. No incluye backend. |

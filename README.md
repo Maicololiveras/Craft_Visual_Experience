@@ -20,7 +20,7 @@ Prototipos navegables generados por Go, comentarios anclados con borradores pers
 
 Pide al agente: **«Abre Craft Studio local para este proyecto, genera las tres direcciones y espera mi elección»**. `craft_studio {"action":"local"}` devuelve una URL local. El Studio sirve las cards automáticamente. Para actualizar desde Git: recompila con `npm run build:native`, reinicia el MCP y recarga la extensión si la utilizas.
 
-**Nuevo:** editor de propiedades, referencias PNG/JPEG, biblioteca automática de versiones y exportación HTML/JSON/SVG/PNG/PDF; TUI conserva ANSI. Edición y renderizado determinísticos, sin llamar al modelo. Las regeneraciones conservan las propiedades manuales y las referencias subidas notifican al agente con metadatos compactos. [Flujo y límites del editor](docs/design-editor.md).
+**Nuevo:** editor de propiedades, referencias PNG/JPEG, biblioteca automática de versiones y exportación HTML/JSON/SVG/PNG/PDF desde **Biblioteca** (SVG resume la primera vista; PNG captura su apariencia); TUI conserva ANSI. Edición y renderizado determinísticos, sin llamar al modelo. Las regeneraciones conservan las propiedades manuales y las referencias subidas notifican al agente con metadatos compactos. [Flujo y límites del editor](docs/design-editor.md).
 
 [Instalación, flujo completo y contratos](docs/open-design-studio.md). Incluye referencias compactas de elementos, inspección incremental, pestañas, control humano y captura como imagen MCP. Las plantillas interactivas usan datos de ejemplo; la validación final debe recorrer la aplicación real.
 

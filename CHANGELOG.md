@@ -1,3 +1,40 @@
+# 1.7.1
+
+- Studio muestra el botón SVG en Biblioteca para versiones web y permite descargar el resumen vectorial archivado de la primera vista.
+- README y documentación del editor aclaran la diferencia entre el resumen SVG y la captura PNG.
+- Se completa el historial de 1.5.0 a 1.7.0 y se incluye este changelog en el paquete instalable.
+- La validación comprueba que la versión del paquete tenga una entrada inicial en el changelog; el flujo de navegador comprueba la descarga SVG desde Studio.
+
+# 1.7.0
+
+- Imágenes para plantillas mediante adaptador Go de Pollinations, con clave propia, activación explícita, caché por solicitud y bloqueo de solicitudes duplicadas. El proveedor puede consumir créditos; no se promete generación gratuita.
+- Herramientas `image_status` y `generate_image`, imágenes importadas reutilizables y composiciones banner, split e illustration para las vistas web.
+- Originales conservados y derivados compactos; HTML/SVG incluyen las imágenes y PNG/PDF pueden exportarlas sin acceso de red durante el renderizado.
+- El contrato de implementación conserva los recursos aprobados. Las TUI mantienen su representación ANSI, sin imágenes rasterizadas.
+
+# 1.6.1
+
+- Las regeneraciones conservan propiedades editadas manualmente; `resetElements` permite restablecerlas por vista y `baseRevision` rechaza cambios sobre revisiones antiguas.
+- Se rechazan cambios de identidad ambiguos en elementos indexados; recuperar una versión restaura su snapshot exacto.
+- Las referencias subidas por la persona notifican al agente mediante `reference.added`, con metadatos compactos y entrega idempotente.
+- Las referencias pueden vincularse después de elegir una dirección sin reiniciar el diseño.
+
+# 1.6.0
+
+- Editor manual de texto, visibilidad, tamaño, espaciado y radios, con previsualización y guardado como nueva revisión.
+- Biblioteca de artefactos inmutables: abrir, recuperar y exportar HTML/JSON/SVG/ANSI; PNG/PDF mediante Chromium y caché por contenido. El acceso SVG para vistas web desde Studio se corrige en 1.7.1.
+- Importación de referencias PNG/JPEG con procedencia, notas y paleta; la imagen solo se entrega al agente cuando la solicita.
+- Herramienta `craft_assets`, prompt `/design` para Pi y eventos de edición/recuperación que no equivalen a aprobación.
+- El contrato de implementación incluye las propiedades manuales aprobadas.
+
+# 1.5.0
+
+- Studio local accesible desde el navegador, con autenticación por token en loopback y soporte opcional de MCP Apps.
+- Prototipos HTML determinísticos: tres alternativas, mapa de vistas y navegación, formularios, búsqueda y estados de ejemplo.
+- Navegador Playwright compartido y persistente, pestañas, inspección incremental, capturas opcionales y pausa de acciones del agente al tomar el control humano.
+- Comentarios anclados persistentes, envíos idempotentes, aprobación humana y seguimiento de resoluciones con evidencia.
+- Separación entre prototipos y URL de la aplicación real; lanzamiento desde la extensión local Chrome/Edge e integración portable MCP bajo licencia MIT.
+
 # 1.4.0
 
 - Corrección de issue #1: handshake `appInfo`, CSP de previews por origen registrado y navegador dedicado visible/persistente con cierre explícito. Prueba con SDK MCP Apps 1.7.2 y Chromium real, incluido modo visible bajo Xvfb en CI.

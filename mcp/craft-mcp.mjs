@@ -124,7 +124,7 @@ lines.on('line',async line=>{
  let m;
  try{
   if(line.length>MAX)throw Error('message exceeds limit');m=JSON.parse(line);
-  if(m.method==='initialize')return send({jsonrpc:'2.0',id:m.id,result:{protocolVersion:m.params?.protocolVersion||'2025-06-18',capabilities:{tools:{},resources:{}},serverInfo:{name:'craft-visual-browser',version:'1.7.0'},instructions:'Use shape first, open craft_studio for the human, wait for direction.selected, generate screens, iterate feedback, then create the implementation contract only after design.approved.'}});
+  if(m.method==='initialize')return send({jsonrpc:'2.0',id:m.id,result:{protocolVersion:m.params?.protocolVersion||'2025-06-18',capabilities:{tools:{},resources:{}},serverInfo:{name:'craft-visual-browser',version:'1.7.1'},instructions:'Use shape first, open craft_studio for the human, wait for direction.selected, generate screens, iterate feedback, then create the implementation contract only after design.approved.'}});
   if(m.method==='notifications/initialized')return;
   if(m.method==='ping')return send({jsonrpc:'2.0',id:m.id,result:{}});
   if(m.method==='resources/list')return send({jsonrpc:'2.0',id:m.id,result:{resources:[{uri:STUDIO_URI,name:'Craft Visual Studio',description:'Interactive cards, views and comments',mimeType:'text/html;profile=mcp-app'}]}});
