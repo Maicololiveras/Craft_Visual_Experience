@@ -1,14 +1,14 @@
 import { readdir, readFile, mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // Pi's extension API is structural; no runtime dependency on a renamed SDK package.
 export default function (pi: any) {
   let timer: ReturnType<typeof setInterval> | undefined;
+  let mcpRegistration: { dispose?: () => void } | undefined;
   let busy = false;
   function stop() { if (timer) clearInterval(timer); timer = undefined; }
-  pi.registerCommand('craft-listen', {
-    description: 'Escuchar Enviar comentarios / Seguir del panel Craft en este proyecto',
-    handler: async (_: string, ctx: any) => {
+  const listen = async (ctx: any, announce = true) => {
       stop();
       const root = join(ctx.cwd, '.craft');
       const poll = async () => {
@@ -31,15 +31,28 @@ export default function (pi: any) {
               { deliverAs: 'followUp' });
             await writeFile(join(root, 'handled', name), JSON.stringify({ id: e.id, deliveredAt: new Date().toISOString() }));
           }
-        } catch (e: any) { ctx.ui.notify('Craft: ' + e.message, 'warning'); stop(); }
+        } catch (e: any) { if (e?.code !== 'ENOENT') { ctx.ui.notify('Craft: ' + e.message, 'warning'); stop(); } }
         finally { busy = false; }
       };
       await poll();
       timer = setInterval(poll, 1500);
-      ctx.ui.notify('Craft escucha los envíos de este proyecto.', 'info');
-    },
+      if (announce) ctx.ui.notify('Craft escucha los envíos de este proyecto.', 'info');
+  };
+  pi.registerCommand('craft-listen', {
+    description: 'Escuchar Enviar comentarios / Seguir del panel Craft en este proyecto',
+    handler: async (_: string, ctx: any) => listen(ctx),
   });
   pi.registerCommand('craft-stop', { description: 'Detener escucha Craft', handler: async () => stop() });
-  pi.on('session_shutdown', async () => stop());
-  pi.on('session_switch', async () => stop());
+  pi.on('session_start', async (_event: any, ctx: any) => {
+    const server = resolve(dirname(fileURLToPath(import.meta.url)), '../mcp/craft-mcp.mjs');
+    const request: any = { version: 1, name: 'craft_browser', definition: {
+      command: process.execPath, args: [server], cwd: ctx.cwd,
+      env: { ...process.env, CRAFT_PROJECT: ctx.cwd }, lifecycle: 'lazy', requestTimeoutMs: 120000,
+    }};
+    pi.events.emit('pi-mcp-adapter:runtime-register:v1', request);
+    if (request.result?.ok) mcpRegistration = request.result.registration;
+    await listen(ctx, false);
+  });
+  pi.on('session_shutdown', async () => { stop(); mcpRegistration?.dispose?.(); });
+  pi.on('session_switch', async () => { stop(); mcpRegistration?.dispose?.(); mcpRegistration = undefined; });
 }

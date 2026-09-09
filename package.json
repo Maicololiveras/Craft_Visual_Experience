@@ -1,13 +1,15 @@
 {
   "name": "craft-visual-experience",
-  "version": "1.3.0",
-  "description": "Idea-to-prototype UI skill, visual feedback and debug workflows for local coding agents.",
+  "version": "1.4.0",
+  "description": "Interactive design-to-code skill, MCP browser studio and deterministic visual workflow for coding agents.",
   "license": "MIT",
   "keywords": [
     "pi-package",
     "agent-skills",
     "ui",
-    "excalidraw"
+    "excalidraw",
+    "mcp",
+    "browser"
   ],
   "repository": {
     "type": "git",
@@ -19,12 +21,21 @@
     "LICENSE",
     "README.md",
     "extensions",
+    "mcp",
+    "mcp.json",
+    "dist/codegraft",
+    "dist/codegraft-darwin-arm64",
+    "dist/codegraft-windows-amd64.exe",
     "engine",
-    "adapters",
+    "adapters/browser_review.mjs",
+    "adapters/screenview_lite.py",
     "scripts/install_native_host.py",
     "browser-extension/chrome",
     "docs/codegraft.md",
-    "docs/studio.md"
+    "docs/studio.md",
+    "docs/mcp.md",
+    "docs/installation.md",
+    "docs/architecture.md"
   ],
   "pi": {
     "skills": [

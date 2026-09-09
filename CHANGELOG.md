@@ -1,3 +1,10 @@
+# 1.4.0
+
+- Servidor MCP instalable para Pi con registro lazy, raíz de proyecto bloqueada y seis herramientas compactas.
+- MCP App de Craft Studio para elegir cards, recorrer vistas, comentar y aprobar dentro de hosts compatibles.
+- Navegación Playwright acotada reutiliza el runner validado; la extensión Chrome/Edge sigue disponible para navegación y anotación a pantalla completa.
+- Recursos, pruebas de protocolo, documentación de instalación y fallback para hosts sin UI embebida.
+
 # 1.3.0
 
 - Pipeline determinístico `shape → select → screens → approve → implementation → compare` controlado por el binario Go.
@@ -30,4 +37,4 @@
 - Prototipo HTML, 32 vistas de escritorio y 12 móviles en Excalidraw.
 - Documentación, galerías y comprobaciones automatizadas multiplataforma.
 
-No incluye aplicación nativa terminada, servidor MCP, extensión Safari ni publicación npm.
+No incluye aplicación nativa terminada, extensión Safari ni publicación npm.

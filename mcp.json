@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "browser": {
+      "command": "node",
+      "args": ["mcp/craft-mcp.mjs"],
+      "lifecycle": "lazy",
+      "requestTimeoutMs": 120000
+    }
+  }
+}

@@ -3,12 +3,15 @@
 ## Pi: paquete completo
 
 ```sh
+pi install npm:pi-mcp-adapter
 pi install git:github.com/Maicololiveras/Craft_Visual_Experience
 ```
 
 El registro `pi` de `package.json` expone `skills/` y `prompts/`. Pi administra el paquete. Para limitarlo al proyecto utiliza `pi install -l git:github.com/Maicololiveras/Craft_Visual_Experience` dentro de ese proyecto. Desde una copia local también puedes usar `pi install .`.
 
-Reinicia o recarga Pi y utiliza `/craft-visual Tu idea`. Si el prompt no aparece, confirma que instalaste en el ámbito correcto y que Pi cargó sus recursos.
+Reinicia o ejecuta `/reload` y utiliza `/craft-visual Tu idea`. La extensión registra `craft_browser` en `pi-mcp-adapter` con el directorio del proyecto bloqueado; el proxy carga sus herramientas solo al utilizarlas. Si el prompt o MCP no aparece, confirma que ambos paquetes están instalados en el mismo ámbito.
+
+Para otros hosts MCP, copia `mcp.json` al proyecto o configura `node /ruta/absoluta/Craft_Visual_Experience/mcp/craft-mcp.mjs` con `CRAFT_PROJECT` apuntando al proyecto autorizado. Consulta [MCP Browser y Studio](mcp.md).
 
 ## Instalador de copia local
 

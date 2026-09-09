@@ -30,7 +30,7 @@ La extensión propia para **Chrome/Edge** hace visible el flujo completo: compar
 
 Las tarjetas usan estos bocetos ilustrativos; cada una abre el prototipo navegable correspondiente.
 
-**Enviar comentarios** abre una nueva revisión mediante Native Messaging. Con `/craft-listen`, Pi recibe la revisión automáticamente. **Aprobar diseño y preparar implementación** congela la revisión y habilita el contrato determinístico para el stack real. El agente debe estar abierto y escuchando.
+**Enviar comentarios** abre una nueva revisión mediante Native Messaging. Pi recibe la revisión automáticamente mientras la sesión del proyecto está abierta; `/craft-listen` permite reiniciar manualmente esa escucha. **Aprobar diseño y preparar implementación** congela la revisión y habilita el contrato determinístico para el stack real.
 
 [Instalar Craft Studio y el puente local](docs/studio.md) · [Contrato para agentes](skills/craft-visual-experience/references/studio.md)
 
@@ -53,7 +53,8 @@ Las referencias WEGcode se conservan como [ejemplo de otro proyecto](examples/de
 Con Pi instalado:
 
 ```sh
-pi install git:github.com/Maicololiveras/Craft_Visual_Experience#feat/codegraft-native-agent
+pi install npm:pi-mcp-adapter
+pi install git:github.com/Maicololiveras/Craft_Visual_Experience
 ```
 
 Reinicia Pi o recarga sus recursos. Luego escribe:
@@ -64,7 +65,7 @@ Reinicia Pi o recarga sus recursos. Luego escribe:
 
 También puedes pedir directamente: «Usa craft-visual-experience para diseñar esta interfaz».
 
-El paquete registra la skill, el prompt y el listener de revisión para Pi. No instala automáticamente la extensión, Playwright ni un servidor MCP. No requiere una publicación en npm.
+El paquete registra la skill, el prompt, el listener y el servidor MCP `craft_browser`. El adaptador lo inicia de forma lazy en el proyecto activo. `craft_studio` muestra las cards como una UI interactiva embebida; la extensión Chrome/Edge ofrece el mismo flujo en una ventana completa y permite navegar páginas reales. No instala Playwright ni la extensión del navegador silenciosamente.
 
 ## Explora lo que incluye
 
@@ -75,6 +76,7 @@ El paquete registra la skill, el prompt y el listener de revisión para Pi. No i
 | Escritorio | Editar 32 pantallas: 14 Dev, 12 Work y 6 compartidas | [Excalidraw completo](examples/desktop/WEGcode-todas-las-vistas.excalidraw) · [Índice](examples/desktop/GUIA-DE-VISTAS.md) |
 | Móvil | Editar 12 pantallas en iOS 390, Android 360 y Android 412 | [Excalidraw móvil](examples/mobile/Mobile-views.excalidraw) |
 | Extensión | Elegir propuestas, revisar vistas, anotar y enviar a Pi | [Instalación y recorrido](docs/browser-extension.md) |
+| MCP Browser | Abrir cards interactivas, seleccionar, comentar y devolver eventos al agente | [Contrato MCP](docs/mcp.md) |
 | Debug | Inspección DOM y comprobaciones con Playwright | [Validación y límites](docs/validation.md) |
 | Instalador | Copiar la skill a Pi, Gentle AI, Codex o Claude con respaldo | [Instalación detallada](docs/installation.md) |
 | Integración | Entender contratos, capacidades y cómo extender | [Arquitectura](docs/architecture.md) |
