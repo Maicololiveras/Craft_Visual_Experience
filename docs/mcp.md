@@ -56,7 +56,7 @@ Para CI, omite `action` o usa `"action":"run"` con `directionId` y `steps`: abre
 
 Las redirecciones HTTP se siguen únicamente si el destino pertenece a los orígenes registrados. Cada salto se verifica antes de enviarlo. El control de red también aplica a imágenes, scripts y fuentes.
 
-La aplicación envía `appInfo` y `appCapabilities` en `ui/initialize`, luego `ui/notifications/initialized` antes de llamar herramientas. La prueba usa el esquema de MCP Apps 1.7.2. El recurso publica `csp.resourceDomains` derivado exclusivamente de URLs/previews registradas, sin comodines ni dominios tomados de argumentos de herramientas. Si el servidor cambia de puerto/origen, registra las nuevas URLs y vuelve a abrir Studio para que el host recargue su CSP. `frameDomains` permite únicamente los orígenes registrados para prototipos en iframes con sandbox. Las conexiones de red directas del recurso MCP permanecen deshabilitadas.
+La aplicación envía `appInfo` y `appCapabilities` en `ui/initialize`, luego `ui/notifications/initialized` antes de llamar herramientas. La prueba usa el esquema de MCP Apps 1.7.2. El recurso publica `csp.resourceDomains` derivado exclusivamente de URLs/previews registradas, sin comodines ni dominios tomados de argumentos de herramientas. Para aplicaciones externas, si el servidor cambia de puerto/origen, registra las nuevas URLs y vuelve a abrir Studio para que el host recargue su CSP. `frameDomains` permite únicamente los orígenes registrados para prototipos en iframes con sandbox. Las conexiones de red directas del recurso MCP permanecen deshabilitadas.
 
 ### Requisitos
 
@@ -68,3 +68,17 @@ La aplicación envía `appInfo` y `appCapabilities` en `ui/initialize`, luego `u
 ## Studio local, revisión compartida e inspección incremental
 
 Consulta [Open Design Studio](open-design-studio.md) para los contratos de v1.5: `craft_studio local`, `craft_design bind`, `craft_project feedback/resolve_comment`, control humano y `craft_browser inspect` con `since`. La UI local funciona aunque el cliente no renderice MCP Apps.
+
+## Previsualizaciones en hosts aislados (1.7.3)
+
+El panel MCP carga los recursos de `.codegraft/cards` mediante `craft_review` con `action: resource` y `path`. Es una acción con visibilidad `app`: el resultado visible contiene únicamente ruta, tipo y tamaño; los bytes van en `_meta["craft/resource"]` (`mimeType`, `blob` base64). El host debe conservar esos metadatos al devolver la respuesta a la app. No se requiere abrir puertos al exterior, habilitar CORS ni ampliar permisos de red del iframe.
+
+Studio muestra las imágenes como datos y los prototipos en `srcdoc` con sandbox y una CSP que bloquea red, marcos adicionales y envío de formularios. La navegación de los prototipos determinísticos se adapta en memoria a mensajes de cambio de vista; los archivos archivados permanecen intactos. Las interacciones, estados, formularios locales, anclas y propiedades siguen funcionando. Las descargas preparadas se entregan al usuario desde el propio panel; el host debe permitir descargas.
+
+La caché se separa por revisión y ruta, limita cuatro lecturas concurrentes, 24 entradas y 32 MiB de payload base64 una vez resueltas. Biblioteca y Referencias cargan sus imágenes al abrirse. Tanto HTTP local como MCP comprueban rutas reales dentro de cards, tipos admitidos y un máximo de 8 MiB por archivo. La visibilidad `app` es una decisión del host, no una credencial.
+
+Si el host elimina `_meta`, prohíbe `srcdoc` o restringe las descargas, usa **Abrir Studio local** (o `craft_studio` con `{"action":"local"}`). Abre esa URL en el equipo que ejecuta el MCP. Una app externa conserva su URL registrada y puede requerir el navegador compartido; esta entrega está limitada a los recursos generados del proyecto.
+
+La prueba `tests/mcp-embedded-flow.cjs` usa el MCP stdio real y Chromium con `sandbox="allow-scripts allow-forms allow-downloads"`, sin `allow-same-origin`, sin acceso HTTP a los recursos y con CSP restrictiva. Verifica tres cards, exploración, navegación, formularios, edición guardada, biblioteca, descarga SVG y comentarios recibidos por el agente. No sustituye una prueba de cada host o instalación del usuario.
+
+Referencia: [CSP y CORS de MCP Apps](https://apps.extensions.modelcontextprotocol.io/api/documents/csp-and-cors.html).

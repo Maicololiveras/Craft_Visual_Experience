@@ -1,3 +1,10 @@
+# 1.7.3
+
+- Corrige las cards y los prototipos rotos en paneles MCP aislados: los recursos generados se entregan por `craft_review resource` en `_meta`, sin depender de acceso del iframe a localhost ni incluir HTML/base64 en el contenido del modelo.
+- Navegación entre vistas, formularios, edición, comentarios y exportación SVG comprobados con MCP real y Chromium en un iframe de origen opaco que bloquea acceso de red a los recursos.
+- Caché acotada por revisión, cuatro solicitudes visuales concurrentes y carga de Biblioteca/Referencias al abrirlas. Las versiones archivadas no se modifican.
+- Acceso explícito a Studio local y errores de carga visibles. Lectura compartida de artefactos limitada a `.codegraft/cards`, tipos permitidos y 8 MiB; rechaza escapes del directorio.
+
 # 1.7.2
 
 - Icono de extensión basado en la cinta verde del logo de Craft, con fondo transparente y tamaños PNG de 16, 32, 48 y 128 px.

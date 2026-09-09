@@ -47,7 +47,7 @@ Vincula cada vista aprobada con su implementación, conservando el prototipo:
 
 ## Revisión compartida
 
-En Studio, **Interactuar** abre el prototipo en un iframe con sandbox. **Comentar** permite señalar un elemento del prototipo o una región de la imagen. Los comentarios llevan revisión, vista, autor y ancla; se guardan en disco como borradores. **Enviar comentarios** crea un evento durable e idempotente. **Aprobar y seguir** se rechaza mientras existan borradores o cambios pendientes.
+En Studio, **Interactuar** abre el prototipo en un iframe con sandbox. Desde 1.7.3, el panel MCP recibe los recursos generados por el canal de herramientas y no necesita acceder a localhost para mostrar las cards o el prototipo. Si el host no entrega esos recursos, usa **Abrir Studio local**; consulta [compatibilidad con hosts aislados](mcp.md#previsualizaciones-en-hosts-aislados-173). **Comentar** permite señalar un elemento del prototipo o una región de la imagen. Los comentarios llevan revisión, vista, autor y ancla; se guardan en disco como borradores. **Enviar comentarios** crea un evento durable e idempotente. **Aprobar y seguir** se rechaza mientras existan borradores o cambios pendientes.
 
 El navegador compartido abre una ventana visible con el frontend, sin importar cookies del navegador personal. La persona puede hacer clic, escribir y comentar desde la barra Craft. **Tomar control** pausa las siguientes acciones del agente; **Seguir agente** las habilita. Una acción ya en curso puede terminar. No se bloquea el mouse global del sistema. Los comentarios de la barra se guardan como borradores en el mismo Studio.
 

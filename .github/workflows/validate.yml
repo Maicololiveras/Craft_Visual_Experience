@@ -18,7 +18,7 @@ jobs:
       - run: go -C engine build -o ../dist/codegraft ./cmd/codegraft
       - run: node --test tests/mcp-handshake.cjs
       - run: npx playwright install --with-deps chromium
-      - run: xvfb-run -a node --test tests/mcp-browser-e2e.cjs
+      - run: xvfb-run -a node --test tests/mcp-browser-e2e.cjs tests/mcp-embedded-flow.cjs
         env:
           CRAFT_TEST_HEADED: '1'
       - run: node --test tests/open-design-flow.cjs tests/design-editor-flow.cjs tests/artwork-flow.cjs

@@ -17,5 +17,9 @@ test('local Studio serves only generated artifacts and requires its token for re
  const studio=new LocalStudio(root,{html:path.resolve(__dirname,'../../mcp/studio.html'),session:async()=>({directions:[]}),action:async()=>({saved:true}),browser:{}});t.after(async()=>{await studio.close();await fs.rm(root,{recursive:true,force:true})});const {url,origin}=await studio.start();const token=url.split('#')[1];
  assert.equal((await fetch(origin+'/.codegraft/cards/home.html')).status,200);assert.notEqual((await fetch(origin+'/secret.txt')).status,200);
  const post=(headers={})=>fetch(origin+'/api',{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify({action:'comment'})});assert.notEqual((await post()).status,200);assert.notEqual((await post({'X-Craft-Token':token,Origin:'https://external.example'})).status,200);assert.deepEqual(await(await post({'X-Craft-Token':token,Origin:origin})).json(),{saved:true});
+ const asset=await studio.readArtifact('.codegraft/cards/home.html');assert.equal(asset.type,'text/html');assert.equal(asset.bytes.toString(),'<h1>Preview</h1>');
+ for(const invalid of ['secret.txt','.codegraft/cards/../../secret.txt','/.codegraft/cards/../../secret.txt','http://example.com/a','.codegraft/cards/..\\..\\secret.txt'])await assert.rejects(studio.readArtifact(invalid));
+ await fs.writeFile(path.join(root,'.codegraft/cards/large.html'),Buffer.alloc(8*1024*1024+1));await assert.rejects(studio.readArtifact('.codegraft/cards/large.html'),/Unsupported artifact/);
+ if(process.platform!=='win32'){await fs.symlink(path.join(root,'secret.txt'),path.join(root,'.codegraft/cards/escaped.html'));await assert.rejects(studio.readArtifact('.codegraft/cards/escaped.html'),/outside cards/)}
  const html=await fetch(origin+'/studio');assert.match(html.headers.get('content-security-policy'),/frame-ancestors 'none'/);assert.equal(html.status,200);
 });

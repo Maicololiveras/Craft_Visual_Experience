@@ -44,10 +44,16 @@ export class LocalStudio {
    res.setHeader('Content-Type','text/html; charset=utf-8');res.end(await readFile(this.html));return;
   }
   if(!path.startsWith('/.codegraft/cards/'))throw Error('Unknown resource');
-  const base=await realpath(join(this.project,'.codegraft/cards')),file=await realpath(resolve(this.project,'.'+decodeURIComponent(path)));
+  const {file,type,bytes}=await this.readArtifact(decodeURIComponent(path));
+  res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'");if(new URL(req.url,this.origin).searchParams.has('download'))res.setHeader('Content-Disposition','attachment; filename=craft-'+file.split(/[\\/]/).at(-1));res.setHeader('Content-Type',type+'; charset=utf-8');res.end(bytes);
+ }
+ async readArtifact(path){
+  if(typeof path!=='string'||!/^\/?\.codegraft\/cards\//.test(path)||path.includes('\\')||path.includes('\0'))throw Error('Invalid artifact path');
+  const base=await realpath(join(this.project,'.codegraft/cards')),file=await realpath(resolve(this.project,path.replace(/^\//,'')));
   if(!base.startsWith(this.project+sep)||!file.startsWith(base+sep))throw Error('Resource outside cards');
-  const types={'.html':'text/html','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.ansi':'text/plain','.json':'application/json','.pdf':'application/pdf'};const type=types[extname(file)];if(!type||(await stat(file)).size>8*1024*1024)throw Error('Unsupported artifact');
-  res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'");if(new URL(req.url,this.origin).searchParams.has('download'))res.setHeader('Content-Disposition','attachment; filename=craft-'+file.split(/[\\/]/).at(-1));res.setHeader('Content-Type',type+'; charset=utf-8');res.end(await readFile(file));
+  const types={'.html':'text/html','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.ansi':'text/plain','.json':'application/json','.pdf':'application/pdf'},type=types[extname(file)];
+  const info=await stat(file);if(!type||!info.isFile()||info.size>8*1024*1024)throw Error('Unsupported artifact');
+  const bytes=await readFile(file);if(bytes.length>8*1024*1024)throw Error('Unsupported artifact');return {file,type,bytes};
  }
  async close(){if(!this.server)return;const server=this.server;this.server=null;server.closeAllConnections();await rm(join(this.project,'.craft/studio-connection.json'),{force:true});await new Promise(r=>server.close(r))}
 }
