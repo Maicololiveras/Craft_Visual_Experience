@@ -133,6 +133,10 @@ func AddFinding(root, direction, view, text, evidence string) (Finding, error) {
 	if e != nil {
 		return Finding{}, e
 	}
+	base, e = filepath.EvalSymlinks(base)
+	if e != nil {
+		return Finding{}, e
+	}
 	path, e := filepath.EvalSymlinks(filepath.Join(root, evidence))
 	if e != nil {
 		return Finding{}, e
@@ -318,6 +322,7 @@ func Dispatch(root string, message map[string]any) (map[string]any, error) {
 			seen[id] = true
 			p, e := filepath.EvalSymlinks(filepath.Join(root, f.Evidence))
 			base, _ := filepath.Abs(filepath.Join(root, ".codegraft", "evidence"))
+			base, _ = filepath.EvalSymlinks(base)
 			if e != nil {
 				return nil, e
 			}

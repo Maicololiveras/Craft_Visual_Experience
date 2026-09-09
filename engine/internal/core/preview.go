@@ -18,6 +18,7 @@ func thumbnail(root string, f Finding) string {
 		return ""
 	}
 	base, _ := filepath.Abs(filepath.Join(root, ".codegraft", "evidence"))
+	base, _ = filepath.EvalSymlinks(base)
 	path, _ = filepath.Abs(path)
 	if !within(base, path) {
 		return ""
@@ -73,6 +74,7 @@ func textPreview(root string, f Finding) string {
 		return ""
 	}
 	base, _ := filepath.Abs(filepath.Join(root, ".codegraft", "evidence"))
+	base, _ = filepath.EvalSymlinks(base)
 	path, _ = filepath.Abs(path)
 	if !within(base, path) {
 		return ""

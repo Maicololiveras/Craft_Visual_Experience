@@ -133,6 +133,10 @@ func Explore(root string) (Inventory, error) {
 	if e != nil {
 		return Inventory{}, e
 	}
+	root, e = filepath.EvalSymlinks(root)
+	if e != nil {
+		return Inventory{}, e
+	}
 	var previous Inventory
 	if b, e := os.ReadFile(filepath.Join(root, ".codegraft", "project.json")); e == nil {
 		_ = json.Unmarshal(b, &previous)
