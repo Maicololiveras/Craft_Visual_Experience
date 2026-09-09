@@ -296,7 +296,7 @@ func RestoreArtifact(root, id, revision, baseURL string) (Workflow, error) {
 		return w, err
 	}
 	defer os.Remove(temp)
-	next, err := RenderScreens(root, temp, baseURL)
+	next, err := renderScreens(root, temp, baseURL, false)
 	if err != nil {
 		_ = atomicWrite(filepath.Join(root, ".codegraft", "design-spec.json"), old)
 		return next, err
@@ -337,6 +337,8 @@ func ExportArtifact(root, id, format string) (map[string]any, error) {
 }
 
 type ReferenceInput struct {
+	Notify    bool   `json:"notify,omitempty"`
+	Revision  string `json:"revision,omitempty"`
 	Path      string `json:"path"`
 	Title     string `json:"title"`
 	SourceURL string `json:"sourceUrl"`
@@ -347,6 +349,17 @@ func AddReference(root, specPath string) (map[string]any, error) {
 	var input ReferenceInput
 	if err := readJSON(specPath, &input); err != nil {
 		return nil, err
+	}
+	var workflow Workflow
+	if input.Notify {
+		var e error
+		workflow, e = LoadWorkflow(root)
+		if e != nil && !errors.Is(e, os.ErrNotExist) {
+			return nil, e
+		}
+		if e == nil && input.Revision != fmt.Sprintf("r%d", workflow.Revision) {
+			return nil, errors.New("stale reference revision; refresh Studio")
+		}
 	}
 	base, err := filepath.Abs(root)
 	if err != nil {
@@ -432,7 +445,16 @@ func AddReference(root, specPath string) (map[string]any, error) {
 		return nil, err
 	}
 	reference := map[string]any{"id": id, "title": input.Title, "sourceUrl": input.SourceURL, "notes": input.Notes, "path": relative, "sha256": hash(data), "width": cfg.Width, "height": cfg.Height, "palette": palette, "mimeType": "image/" + format}
-	return reference, AtomicJSON(filepath.Join(root, ".codegraft", "references", id+".json"), reference)
+	if err = AtomicJSON(filepath.Join(root, ".codegraft", "references", id+".json"), reference); err != nil {
+		return nil, err
+	}
+	if input.Notify && workflow.ProjectID != "" {
+		envelope, _ := json.Marshal(map[string]any{"reference": reference, "project": workflow.ProjectID, "revision": workflow.Revision})
+		key := hash(envelope)
+		eventID := key[:8] + "-" + key[8:12] + "-" + key[12:16] + "-" + key[16:20] + "-" + key[20:32]
+		_, err = persistEvent(root, map[string]any{"id": eventID, "kind": "reference.added", "projectId": workflow.ProjectID, "revision": fmt.Sprintf("r%d", workflow.Revision), "directionId": workflow.SelectedDirection, "author": "user", "reference": reference})
+	}
+	return reference, err
 }
 func ListReferences(root string) ([]map[string]any, error) {
 	files, err := filepath.Glob(filepath.Join(root, ".codegraft", "references", "*.json"))
@@ -476,4 +498,51 @@ func effectiveScreenContent(screen ScreenSpec) ScreenSpec {
 	}
 	screen.Items = items
 	return screen
+}
+
+// Preserve omitted properties without making the agent repeat the entire inspector state.
+// Indexed controls need an explicit decision when the underlying list changes.
+func preserveScreenEdits(previous ScreensSpec, next *ScreensSpec) error {
+	old := map[string]ScreenSpec{}
+	for _, screen := range previous.Screens {
+		old[screen.ID] = screen
+	}
+	for i := range next.Screens {
+		screen := &next.Screens[i]
+		if screen.ResetElements {
+			continue
+		}
+		prior, ok := old[screen.ID]
+		if !ok {
+			continue
+		}
+		for id, props := range prior.Elements {
+			patch, explicit := screen.Elements[id]
+			for _, prefix := range []string{"item-", "field-"} {
+				if !strings.HasPrefix(id, prefix) {
+					continue
+				}
+				var n int
+				fmt.Sscanf(id, prefix+"%d", &n)
+				before, after := prior.Items, screen.Items
+				if prefix == "field-" {
+					before, after = prior.Fields, screen.Fields
+					if len(before) == 0 {
+						before = []string{"Nombre"}
+					}
+					if len(after) == 0 {
+						after = []string{"Nombre"}
+					}
+				}
+				if n >= len(after) || n >= len(before) || (!explicit && before[n] != after[n]) {
+					return fmt.Errorf("edited element %s/%s changed identity; provide explicit element properties or resetElements for this view", screen.ID, id)
+				}
+			}
+			if screen.Elements == nil {
+				screen.Elements = map[string]ElementProperties{}
+			}
+			screen.Elements[id] = mergeProperties(props, patch)
+		}
+	}
+	return nil
 }

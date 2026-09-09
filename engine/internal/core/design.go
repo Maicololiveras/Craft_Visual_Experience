@@ -42,22 +42,25 @@ type DirectionSpec struct {
 }
 
 type ScreensSpec struct {
-	Schema  string       `json:"schema"`
-	Screens []ScreenSpec `json:"screens"`
+	BaseRevision string       `json:"baseRevision,omitempty"`
+	ReferenceIDs []string     `json:"referenceIds,omitempty"`
+	Schema       string       `json:"schema"`
+	Screens      []ScreenSpec `json:"screens"`
 }
 
 type ScreenSpec struct {
-	Elements    map[string]ElementProperties `json:"elements,omitempty"`
-	ID          string                       `json:"id"`
-	Title       string                       `json:"title"`
-	Kind        string                       `json:"kind"`
-	Headline    string                       `json:"headline"`
-	Description string                       `json:"description"`
-	Primary     string                       `json:"primary"`
-	Items       []string                     `json:"items"`
-	States      []string                     `json:"states"`
-	Next        string                       `json:"next,omitempty"`
-	Fields      []string                     `json:"fields,omitempty"`
+	ResetElements bool                         `json:"resetElements,omitempty"`
+	Elements      map[string]ElementProperties `json:"elements,omitempty"`
+	ID            string                       `json:"id"`
+	Title         string                       `json:"title"`
+	Kind          string                       `json:"kind"`
+	Headline      string                       `json:"headline"`
+	Description   string                       `json:"description"`
+	Primary       string                       `json:"primary"`
+	Items         []string                     `json:"items"`
+	States        []string                     `json:"states"`
+	Next          string                       `json:"next,omitempty"`
+	Fields        []string                     `json:"fields,omitempty"`
 }
 
 var safeID = regexp.MustCompile(`^[a-z][a-z0-9-]{1,48}$`)
@@ -185,6 +188,10 @@ func Shape(root, specPath, baseURL string) (Workflow, error) {
 }
 
 func RenderScreens(root, specPath, baseURL string) (Workflow, error) {
+	return renderScreens(root, specPath, baseURL, true)
+}
+
+func renderScreens(root, specPath, baseURL string, preserveEdits bool) (Workflow, error) {
 	w, err := LoadWorkflow(root)
 	if err != nil {
 		return w, err
@@ -199,6 +206,34 @@ func RenderScreens(root, specPath, baseURL string) (Workflow, error) {
 	var screens ScreensSpec
 	if err = readJSON(specPath, &screens); err != nil {
 		return w, err
+	}
+	if screens.BaseRevision != "" && screens.BaseRevision != fmt.Sprintf("r%d", w.Revision) {
+		return w, errors.New("stale baseRevision; read the current screen specification")
+	}
+	if screens.ReferenceIDs != nil {
+		design.ReferenceIDs = screens.ReferenceIDs
+		if err = validateDesign(design); err != nil {
+			return w, err
+		}
+		for _, id := range screens.ReferenceIDs {
+			var reference map[string]any
+			if err = readJSON(filepath.Join(root, ".codegraft", "references", id+".json"), &reference); err != nil {
+				return w, fmt.Errorf("unknown reference %s: %w", id, err)
+			}
+		}
+	}
+	if preserveEdits && (w.Stage == StageReviewing || w.Stage == StageChangesRequested) {
+		var previous ScreensSpec
+		if err = readJSON(filepath.Join(root, ".codegraft", "screen-spec.json"), &previous); err != nil {
+			return w, err
+		}
+		if err = preserveScreenEdits(previous, &screens); err != nil {
+			return w, err
+		}
+	}
+	screens.BaseRevision = ""
+	for i := range screens.Screens {
+		screens.Screens[i].ResetElements = false
 	}
 	if len(screens.Screens) == 0 || len(screens.Screens) > 24 {
 		return w, errors.New("provide 1 to 24 screens")
@@ -268,6 +303,9 @@ func RenderScreens(root, specPath, baseURL string) (Workflow, error) {
 			view["prototype"] = true
 		}
 		views = append(views, view)
+	}
+	if err = AtomicJSON(filepath.Join(root, ".codegraft", "design-spec.json"), design); err != nil {
+		return w, err
 	}
 	if err = AtomicJSON(filepath.Join(root, ".codegraft", "screen-spec.json"), screens); err != nil {
 		return w, err

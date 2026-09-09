@@ -13,11 +13,11 @@ export class DesignLibrary {
  async inspect(id){return this.read(['artifact','--artifact',id])}
  async edit(a){return this.transact(()=>this.withSpec({revision:a.revision,directionId:a.directionId,changes:a.changes},p=>this.read(['edit','--spec',p,'--base-url',this.origin()])))}
  async restore(a){return this.transact(()=>this.read(['restore','--artifact',a.artifactId,'--revision',a.revision,'--base-url',this.origin()]))}
- async reference(a){const result=await this.transact(()=>this.withSpec({path:a.path,title:a.title||'',notes:a.notes||'',sourceUrl:a.sourceUrl||''},p=>this.read(['reference','--spec',p])));this.cache.delete('references');return result}
+ async reference(a){const result=await this.transact(()=>this.withSpec({path:a.path,title:a.title||'',notes:a.notes||'',sourceUrl:a.sourceUrl||'',notify:!!a.notify,revision:a.revision||''},p=>this.read(['reference','--spec',p])));this.cache.delete('references');return result}
  async upload(a){
   if(typeof a.data!=='string'||a.data.length>12*1024*1024||! /^[A-Za-z0-9+/]*={0,2}$/.test(a.data))throw Error('Invalid image data');
   const bytes=Buffer.from(a.data,'base64');if(bytes.length>8*1024*1024)throw Error('Reference exceeds 8 MiB');
-  const dir=join(this.project,'.codegraft','.mcp-tmp');await mkdir(dir,{recursive:true});const path=join(dir,'upload-'+randomUUID());await writeFile(path,bytes,{mode:0o600});try{return await this.reference({...a,path})}finally{await rm(path,{force:true})}
+  const dir=join(this.project,'.codegraft','.mcp-tmp');await mkdir(dir,{recursive:true});const path=join(dir,'upload-'+randomUUID());await writeFile(path,bytes,{mode:0o600});try{return await this.reference({...a,path,notify:true})}finally{await rm(path,{force:true})}
  }
  async image(id){const refs=await this.references(),ref=refs.find(r=>r.id===id);if(!ref)throw Error('Unknown reference');return {...ref,_image:(await readFile(join(this.project,ref.path))).toString('base64'),_mime:ref.mimeType}}
  async export(a){

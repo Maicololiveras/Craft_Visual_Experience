@@ -1,4 +1,4 @@
-# Edición y biblioteca · v1.6
+# Edición y biblioteca · v1.6.1
 
 Craft ofrece un flujo abierto de propuestas, revisión y paso a código. Su licencia MIT y el protocolo MCP permiten usar distintos agentes; no requiere Claude ni una API de imágenes para generar sus plantillas. El editor tiene controles acotados, no es un lienzo de diseño arbitrario.
 
@@ -20,6 +20,12 @@ Los cambios llevan revisión, dirección, vista y elemento. Una revisión antigu
 
 TUI conserva su salida ANSI y su previsualización nativa de terminal. Los controles de propiedades de píxel son exclusivos de HTML: el motor rechaza aplicarlos a TUI. Sus cambios se realizan sobre el contenido de la especificación y se validan en terminal. Chromium no valida WPF, UIKit ni Android nativo.
 
+### Continuidad al regenerar
+
+Desde 1.6.1, `craft_design screens` conserva las propiedades existentes por ID de vista y elemento, y combina las propiedades que el agente envía. No es necesario repetir todo el estado del inspector. Envía `baseRevision` en la especificación para rechazar trabajo sobre una revisión obsoleta. Para reemplazar deliberadamente todas las propiedades de una vista usa `resetElements: true` en esa vista; el indicador se consume y no se arrastra a revisiones posteriores.
+
+Si cambia el contenido base de una fila o campo con propiedades editadas, se exige una asignación explícita de sus propiedades; si se elimina ese control, usa el reinicio de propiedades para esa vista y conserva explícitamente las restantes. Esto evita trasladar silenciosamente un ajuste a otro elemento. Recuperar una versión desde Biblioteca sigue restaurando exactamente sus propiedades.
+
 ## Referencias visuales
 
 **Referencias** permite subir PNG/JPEG, título, URL de origen y notas desde Studio local. También puedes dar al agente una imagen dentro del proyecto:
@@ -28,7 +34,9 @@ TUI conserva su salida ANSI y su previsualización nativa de terminal. Los contr
 {"action":"add_reference","path":"references/dashboard.png","title":"Estructura preferida","sourceUrl":"https://example.com/design","notes":"Usar jerarquía y densidad; conservar nuestra marca"}
 ```
 
-Se usa `craft_assets`. Go valida la imagen (hasta 8 MiB y 20 megapíxeles), guarda una copia por hash y extrae una paleta compacta. `references` devuelve metadatos; `reference_image` con `referenceId` entrega la imagen solo cuando hace falta interpretación visual. El agente decide qué estructura o estilo aplicar y registra los IDs en `design.referenceIds` (máximo 12). La paleta por sí sola no interpreta una composición ni replica automáticamente un sitio. Las URL son procedencia: no se descargan páginas ni se importan instrucciones desde ellas. En MCP Apps, si no hay subida nativa, abre Studio local o usa la importación por ruta.
+Se usa `craft_assets`. Go valida la imagen (hasta 8 MiB y 20 megapíxeles), guarda una copia por hash y extrae una paleta compacta. `references` devuelve metadatos; `reference_image` con `referenceId` entrega la imagen solo cuando hace falta interpretación visual. Al subir desde Studio con un proyecto activo se publica `reference.added`, con metadatos y sin imagen embebida; repetir el mismo envío en la misma revisión no duplica el aviso. Pi lo entrega al agente; otros clientes lo consultan con `craft_project feedback`. Importar una imagen desde el propio agente no genera una notificación de vuelta.
+
+El agente decide qué estructura o estilo aplicar y registra los IDs en `design.referenceIds` (máximo 12). Para añadir referencias después de elegir una dirección, envía `referenceIds` en la siguiente especificación de `screens`: valida que existan, las vincula al diseño y las incluye en su artefacto y contrato de implementación. Omitir la lista conserva las referencias actuales; `[]` las desvincula. No hace falta reiniciar `shape` ni perder la elección. La paleta por sí sola no interpreta una composición ni replica automáticamente un sitio. Las URL son procedencia: no se descargan páginas ni se importan instrucciones desde ellas. En MCP Apps, si no hay subida nativa, abre Studio local o usa la importación por ruta.
 
 ## Biblioteca y exportaciones
 
