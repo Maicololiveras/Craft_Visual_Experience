@@ -14,18 +14,18 @@ import (
 )
 
 type VisualComparison struct {
-	Schema         string `json:"schema"`
-	Approved       string `json:"approved"`
-	Actual         string `json:"actual"`
-	ApprovedHash   string `json:"approvedSha256"`
-	ActualHash     string `json:"actualSha256"`
-	Width          int    `json:"width"`
-	Height         int    `json:"height"`
-	ChangedPixels  int64  `json:"changedPixels"`
+	Schema         string  `json:"schema"`
+	Approved       string  `json:"approved"`
+	Actual         string  `json:"actual"`
+	ApprovedHash   string  `json:"approvedSha256"`
+	ActualHash     string  `json:"actualSha256"`
+	Width          int     `json:"width"`
+	Height         int     `json:"height"`
+	ChangedPixels  int64   `json:"changedPixels"`
 	ChangedPercent float64 `json:"changedPercent"`
 	MeanDelta      float64 `json:"meanChannelDelta"`
-	DiffArtifact   string `json:"diffArtifact"`
-	CreatedAt      string `json:"createdAt"`
+	DiffArtifact   string  `json:"diffArtifact"`
+	CreatedAt      string  `json:"createdAt"`
 }
 
 func decodeImage(path string) (image.Image, []byte, error) {
