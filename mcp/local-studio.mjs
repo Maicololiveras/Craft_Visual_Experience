@@ -28,7 +28,7 @@ export class LocalStudio {
    if(req.method!=='POST'||(req.headers.origin&&req.headers.origin!==this.origin))throw Error('Invalid request origin');
    const supplied=Buffer.from(req.headers['x-craft-token']||''),expected=Buffer.from(this.token);
    if(supplied.length!==expected.length||!timingSafeEqual(supplied,expected))throw Error('Invalid Studio token');
-   let body='';for await(const bytes of req){body+=bytes;if(body.length>800000)throw Error('Request exceeds limit')}
+   let body='';for await(const bytes of req){body+=bytes;if(body.length>12*1024*1024)throw Error('Request exceeds limit')}
    const a=JSON.parse(body);let value;
    if(a.action==='open'||a.action==='refresh')value=await this.session();
    else if(a.action==='browser-open'){await this.browser.call({action:'open',mode:'visible',owner:'human',directionId:a.directionId,viewId:a.viewId,target:a.target||'runtime'});value=await this.session()}
@@ -46,8 +46,8 @@ export class LocalStudio {
   if(!path.startsWith('/.codegraft/cards/'))throw Error('Unknown resource');
   const base=await realpath(join(this.project,'.codegraft/cards')),file=await realpath(resolve(this.project,'.'+decodeURIComponent(path)));
   if(!base.startsWith(this.project+sep)||!file.startsWith(base+sep))throw Error('Resource outside cards');
-  const types={'.html':'text/html','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.ansi':'text/plain'};const type=types[extname(file)];if(!type||(await stat(file)).size>8*1024*1024)throw Error('Unsupported artifact');
-  res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'");res.setHeader('Content-Type',type+'; charset=utf-8');res.end(await readFile(file));
+  const types={'.html':'text/html','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.ansi':'text/plain','.json':'application/json','.pdf':'application/pdf'};const type=types[extname(file)];if(!type||(await stat(file)).size>8*1024*1024)throw Error('Unsupported artifact');
+  res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'");if(new URL(req.url,this.origin).searchParams.has('download'))res.setHeader('Content-Disposition','attachment; filename=craft-'+file.split(/[\\/]/).at(-1));res.setHeader('Content-Type',type+'; charset=utf-8');res.end(await readFile(file));
  }
  async close(){if(!this.server)return;const server=this.server;this.server=null;server.closeAllConnections();await rm(join(this.project,'.craft/studio-connection.json'),{force:true});await new Promise(r=>server.close(r))}
 }

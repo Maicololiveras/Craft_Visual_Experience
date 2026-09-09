@@ -15,6 +15,7 @@ import (
 )
 
 type DesignSpec struct {
+	ReferenceIDs  []string        `json:"referenceIds,omitempty"`
 	Schema        string          `json:"schema"`
 	ProjectID     string          `json:"projectId"`
 	Title         string          `json:"title"`
@@ -46,16 +47,17 @@ type ScreensSpec struct {
 }
 
 type ScreenSpec struct {
-	ID          string   `json:"id"`
-	Title       string   `json:"title"`
-	Kind        string   `json:"kind"`
-	Headline    string   `json:"headline"`
-	Description string   `json:"description"`
-	Primary     string   `json:"primary"`
-	Items       []string `json:"items"`
-	States      []string `json:"states"`
-	Next        string   `json:"next,omitempty"`
-	Fields      []string `json:"fields,omitempty"`
+	Elements    map[string]ElementProperties `json:"elements,omitempty"`
+	ID          string                       `json:"id"`
+	Title       string                       `json:"title"`
+	Kind        string                       `json:"kind"`
+	Headline    string                       `json:"headline"`
+	Description string                       `json:"description"`
+	Primary     string                       `json:"primary"`
+	Items       []string                     `json:"items"`
+	States      []string                     `json:"states"`
+	Next        string                       `json:"next,omitempty"`
+	Fields      []string                     `json:"fields,omitempty"`
 }
 
 var safeID = regexp.MustCompile(`^[a-z][a-z0-9-]{1,48}$`)
@@ -89,6 +91,14 @@ func validateDesign(s DesignSpec) error {
 	}
 	if !safeColor.MatchString(s.Brand.Accent) {
 		return errors.New("brand accent must be a six-digit hex color")
+	}
+	if len(s.ReferenceIDs) > 12 {
+		return errors.New("at most 12 reference IDs are supported")
+	}
+	for _, id := range s.ReferenceIDs {
+		if !artifactID.MatchString(id) {
+			return errors.New("invalid reference ID")
+		}
 	}
 	if len(s.Features) == 0 || len(s.Features) > 8 {
 		return errors.New("provide 1 to 8 core features")
@@ -167,7 +177,11 @@ func Shape(root, specPath, baseURL string) (Workflow, error) {
 	}
 	w.Stage = StageDirectionsReady
 	w.record("directions.rendered")
-	return w, saveWorkflow(root, w)
+	if err := saveWorkflow(root, w); err != nil {
+		return w, err
+	}
+	_, err = ArchiveDesign(root)
+	return w, err
 }
 
 func RenderScreens(root, specPath, baseURL string) (Workflow, error) {
@@ -193,6 +207,14 @@ func RenderScreens(root, specPath, baseURL string) (Workflow, error) {
 	for _, screen := range screens.Screens {
 		if !safeID.MatchString(screen.ID) || seen[screen.ID] || screen.Title == "" || len(screen.Items) > 8 || len(screen.States) > 8 || len(screen.Fields) > 12 {
 			return w, errors.New("invalid or duplicate screen")
+		}
+		if design.Platform == "tui" && len(screen.Elements) > 0 {
+			return w, errors.New("TUI edits must change native screen content; pixel properties are HTML-only")
+		}
+		for id, props := range screen.Elements {
+			if err := validateProperties(id, props); err != nil {
+				return w, err
+			}
 		}
 		seen[screen.ID] = true
 	}
@@ -277,7 +299,11 @@ func RenderScreens(root, specPath, baseURL string) (Workflow, error) {
 	if err = AtomicJSON(filepath.Join(root, ".craft", "session.json"), session); err != nil {
 		return w, err
 	}
-	return w, saveWorkflow(root, w)
+	if err := saveWorkflow(root, w); err != nil {
+		return w, err
+	}
+	_, err = ArchiveDesign(root)
+	return w, err
 }
 
 func xml(v string) string { return html.EscapeString(strings.TrimSpace(v)) }
@@ -304,6 +330,7 @@ func renderDirection(s DesignSpec, d DirectionSpec, index int) string {
 }
 
 func renderScreen(s DesignSpec, d DirectionSpec, screen ScreenSpec, index int) string {
+	screen = effectiveScreenContent(screen)
 	w, h := 1360, 820
 	frameX, frameY, frameW, frameH := 38, 36, 1284, 748
 	if s.Platform == "mobile" {

@@ -35,7 +35,9 @@ Si se solicita implementar, respetar el stack existente y entregar un flujo func
 
 ## Studio abierto y contexto compacto
 
-Con MCP v1.5, leer [open-studio.md](references/open-studio.md) antes de navegar o consumir revisiones. Usar el Studio local si el host no presenta MCP Apps. Prototipos y aplicación real conservan URLs diferentes. Las acciones de aprobación pertenecen a la persona. La inspección por referencias y cursor evita repetir contexto; las capturas se solicitan cuando la decisión necesita evidencia visual.
+Con MCP v1.6, leer [open-studio.md](references/open-studio.md) antes de navegar o consumir revisiones. Usar el Studio local si el host no presenta MCP Apps. Prototipos y aplicación real conservan URLs diferentes. Las acciones de aprobación pertenecen a la persona. La inspección por referencias y cursor evita repetir contexto; las capturas se solicitan cuando la decisión necesita evidencia visual.
+
+Para edición manual, referencias de imagen, recuperación o exportación, leer [design-editor.md](references/design-editor.md). Conservar las propiedades humanas por elemento al regenerar vistas; consultar imágenes solo cuando metadatos y notas no basten.
 
 ## Previsualización y modo Debug
 

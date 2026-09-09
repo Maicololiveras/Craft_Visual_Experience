@@ -125,3 +125,12 @@ Candidatos ADR: motor local Go; separación propuesta/aprobación/evidencia; pre
 - Android ADB: https://developer.android.com/tools/adb
 
 La inspección de ScreenView se realizó mediante un explorador independiente autorizado. Se comprobó que el producto existente aporta captura/diff por MCP, pero no enfoque de ventana, móvil ni TUI semántica. El adaptador Lite de este repositorio es una implementación propia de alcance reducido; no incorpora fuentes de repositorios privados.
+
+
+## Studio 1.6: edición y archivos de diseño
+
+`engine/internal/core/artifacts.go` concentra parches tipados por elemento, archivo por hash, recuperación a revisión nueva, importación validada PNG/JPEG y paleta determinística. `mcp/design-library.mjs` expone el catálogo y exporta PNG/PDF mediante Chromium con caché por contenido; HTML/JSON/SVG/ANSI salen del binario. `mcp/studio.html` aloja inspector, biblioteca y referencias; la previsualización inmediata usa mensajes iframe, sin invocar un modelo. `craft_assets` es portable entre clientes MCP. Las escrituras de Studio usan la cola de revisión compartida.
+
+`design.edited` y `design.restored` notifican al agente sin aprobar producción. `IMPLEMENTATION.md` incorpora el snapshot de pantallas y propiedades humanas para evitar perder ediciones al traducir al stack. Los manifiestos viven en `.codegraft/artifacts`, recursos en `.codegraft/cards/library`, referencias en `.codegraft/references` y `.codegraft/cards/references`. El formato es abierto, local y transportable con el proyecto.
+
+La edición de píxeles corresponde a HTML. TUI usa contenido nativo y ANSI. SVG resume contenido; PNG/PDF capturan una vista real del prototipo. Estas capacidades se verifican con `tests/design-editor-flow.cjs`; la evidencia de navegador en CI es Chromium Linux, no validación nativa universal. Consultar `docs/design-editor.md` para contratos y límites.

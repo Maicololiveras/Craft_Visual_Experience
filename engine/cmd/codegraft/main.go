@@ -29,6 +29,9 @@ func run() error {
 	root := flags.String("project", ".", "Project root")
 	spec := flags.String("spec", "", "Compact JSON input specification")
 	baseURL := flags.String("base-url", "", "HTTP origin serving the project")
+	artifact := flags.String("artifact", "", "Saved artifact ID")
+	format := flags.String("format", "html", "Export format")
+	revision := flags.String("revision", "", "Expected revision")
 	stack := flags.String("stack", "", "Implementation stack")
 	event := flags.String("event", "", "Workflow event")
 	approved := flags.String("approved", "", "Approved reference image")
@@ -42,6 +45,48 @@ func run() error {
 		return e
 	}
 	switch args[0] {
+	case "edit":
+		v, e := core.EditDesign(*root, *spec, *baseURL)
+		if e != nil {
+			return e
+		}
+		return emit(v)
+	case "artifacts":
+		v, e := core.ListArtifacts(*root)
+		if e != nil {
+			return e
+		}
+		return emit(v)
+	case "artifact":
+		v, e := core.GetArtifact(*root, *artifact)
+		if e != nil {
+			return e
+		}
+		return emit(v)
+	case "restore":
+		v, e := core.RestoreArtifact(*root, *artifact, *revision, *baseURL)
+		if e != nil {
+			return e
+		}
+		return emit(v)
+	case "export":
+		v, e := core.ExportArtifact(*root, *artifact, *format)
+		if e != nil {
+			return e
+		}
+		return emit(v)
+	case "reference":
+		v, e := core.AddReference(*root, *spec)
+		if e != nil {
+			return e
+		}
+		return emit(v)
+	case "references":
+		v, e := core.ListReferences(*root)
+		if e != nil {
+			return e
+		}
+		return emit(v)
 	case "shape":
 		v, e := core.Shape(*root, *spec, *baseURL)
 		if e != nil {
@@ -119,6 +164,6 @@ func run() error {
 	case "native":
 		return core.Serve(*root, os.Stdin, os.Stdout)
 	default:
-		return fmt.Errorf("commands: explore, shape, select, screens, preview-tui, implementation, workflow, stage, compare, check-scope, finding, findings, native")
+		return fmt.Errorf("commands: explore, shape, select, screens, edit, artifacts, artifact, restore, export, reference, references, preview-tui, implementation, workflow, stage, compare, check-scope, finding, findings, native")
 	}
 }

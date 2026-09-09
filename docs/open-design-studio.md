@@ -1,6 +1,8 @@
-# Open Design Studio · 1.5
+# Open Design Studio · 1.6
 
 Craft es software MIT. El mismo flujo funciona con un cliente MCP stdio, con MCP Apps cuando el host lo soporta, o con el panel Chrome/Edge. No necesita una cuenta de Anthropic ni una API propietaria para renderizar. El modelo, su coste y sus permisos pertenecen al agente anfitrión.
+
+La versión 1.6 añade [edición manual, referencias y biblioteca con exportaciones](design-editor.md).
 
 ## Instalación local
 
