@@ -4,6 +4,7 @@ function ownedPanel(sender) {
 }
 async function craftAction(msg,sender) {
  if(!ownedPanel(sender))throw Error('Abre el panel de Craft para esta acción');
+ if(msg.type==='craft-open-studio'){const r=await api.runtime.sendNativeMessage('dev.craft.visual',{type:'studio'});if(!r?.ok)throw Error(r?.error||'Inicia Studio desde el agente');await api.tabs.create({url:r.url});return {ok:true}}
  if(msg.type==='craft-session') {
   const result=await api.runtime.sendNativeMessage('dev.craft.visual',{type:'session'});
   if(!result?.ok)throw Error(result?.error||'Puente no disponible');

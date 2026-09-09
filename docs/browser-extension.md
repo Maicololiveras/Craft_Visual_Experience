@@ -43,3 +43,7 @@ python scripts/package_extension.py
 Produce `dist/visual-feedback-extension.zip`. El ZIP contiene las carpetas Chrome y Firefox, documentación y pruebas; extrae y carga la carpeta del navegador.
 
 [Documentación técnica y fuentes oficiales](../browser-extension/LEEME.md).
+
+## Studio compartido v1.5
+
+Tras iniciar `craft_studio` con `action: local`, el botón **Abrir Studio compartido** abre la misma revisión usada por MCP. Recompila y registra el host nativo actualizado, luego recarga la extensión. Sus borradores se guardan en el proyecto; los del panel clásico permanecen locales hasta enviarlos. Consulta [el flujo completo](open-design-studio.md).

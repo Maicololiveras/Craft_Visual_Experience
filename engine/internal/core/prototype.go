@@ -1,0 +1,18 @@
+package core
+
+import (
+	"embed"
+	"encoding/json"
+	"strings"
+)
+
+// The renderer ships in the Go binary. Agents supply data, not repeated HTML.
+//
+//go:embed prototype.html
+var prototypeAssets embed.FS
+
+func renderPrototype(design DesignSpec, direction DirectionSpec, screen ScreenSpec, screens []ScreenSpec, alternative bool) string {
+	data, _ := json.Marshal(map[string]any{"design": design, "direction": direction, "screen": screen, "screens": screens, "alternative": alternative})
+	template, _ := prototypeAssets.ReadFile("prototype.html")
+	return strings.Replace(string(template), "/*CRAFT_SPEC*/null", string(data), 1)
+}

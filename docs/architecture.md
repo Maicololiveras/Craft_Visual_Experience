@@ -25,3 +25,9 @@ Chrome/Edge incluye un puente Native Messaging con ID de extensión explícito, 
 ## Extender las vistas
 
 Los ejemplos son documentación editable. Los generadores viven en `examples/desktop/build_views.py` y `skills/craft-visual-experience/scripts/mobile_views.py`. Los iconos SVG se describen en assets y en el catálogo de escritorio. Para producción, conecta los componentes al modelo del stack elegido; WPF requiere su propia capa MVVM y validación Windows.
+
+## Studio abierto (v1.5)
+
+El renderer HTML está embebido en Go y recibe las mismas especificaciones compactas de dirección/pantallas. `LocalStudio` sirve exclusivamente el árbol generado en loopback y protege las acciones con token y comprobaciones de origen/Host. `ReviewStore` serializa borradores y envíos desde Studio; Go conserva la autoridad sobre las transiciones y la aprobación. Los eventos JSON son el contrato común para agentes distintos de Pi. El navegador es un adaptador Playwright con perfil temporal, observaciones compactas, pestañas y cesión de control; no está acoplado a un proveedor de modelos.
+
+[Módulos, contratos, límites y extensiones](open-design-studio.md). La política MCP Apps de visibilidad app-only depende del host. Las dos interfaces clásicas y Studio leen eventos comunes; para borradores compartidos usa Studio local desde la extensión.

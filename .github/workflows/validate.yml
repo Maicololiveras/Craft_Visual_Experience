@@ -11,11 +11,24 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.62.1 @modelcontextprotocol/ext-apps@1.7.2
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+          cache: false
+      - run: go -C engine build -o ../dist/codegraft ./cmd/codegraft
       - run: node --test tests/mcp-handshake.cjs
       - run: npx playwright install --with-deps chromium
       - run: xvfb-run -a node --test tests/mcp-browser-e2e.cjs
         env:
           CRAFT_TEST_HEADED: '1'
+      - run: node --test tests/open-design-flow.cjs
+        env:
+          CRAFT_TEST_BROWSER: '1'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: open-design-studio-evidence
+          path: artifacts/
   portable:
     strategy:
       matrix:
@@ -59,6 +72,10 @@ jobs:
       - run: git diff --exit-code -- engine
       - run: go -C engine test ./...
       - run: go -C engine build -o ../dist/codegraft${{ runner.os == 'Windows' && '.exe' || '' }} ./cmd/codegraft
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/open-design-flow.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: codegraft-${{ runner.os }}

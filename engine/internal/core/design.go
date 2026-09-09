@@ -54,6 +54,8 @@ type ScreenSpec struct {
 	Primary     string   `json:"primary"`
 	Items       []string `json:"items"`
 	States      []string `json:"states"`
+	Next        string   `json:"next,omitempty"`
+	Fields      []string `json:"fields,omitempty"`
 }
 
 var safeID = regexp.MustCompile(`^[a-z][a-z0-9-]{1,48}$`)
@@ -140,7 +142,17 @@ func Shape(root, specPath, baseURL string) (Workflow, error) {
 		if err := atomicWrite(filepath.Join(dir, d.ID+".svg"), []byte(svg)); err != nil {
 			return Workflow{}, err
 		}
-		directions = append(directions, map[string]any{"id": d.ID, "title": d.Title, "description": d.Description, "tradeoff": d.Tradeoff, "preview": baseURL + "/.codegraft/cards/directions/" + d.ID + ".svg", "views": []any{}})
+		if spec.Platform != "tui" {
+			first := ScreenSpec{ID: "home", Title: spec.Title, Headline: spec.Summary, Primary: spec.PrimaryAction, Items: spec.Features, States: []string{"default", "empty", "error", "success"}}
+			if err := atomicWrite(filepath.Join(dir, d.ID+".html"), []byte(renderPrototype(spec, d, first, []ScreenSpec{first}, true))); err != nil {
+				return Workflow{}, err
+			}
+		}
+		direction := map[string]any{"id": d.ID, "title": d.Title, "description": d.Description, "tradeoff": d.Tradeoff, "preview": baseURL + "/.codegraft/cards/directions/" + d.ID + ".svg", "views": []any{}}
+		if spec.Platform != "tui" {
+			direction["url"] = baseURL + "/.codegraft/cards/directions/" + d.ID + ".html"
+		}
+		directions = append(directions, direction)
 	}
 	if err := AtomicJSON(filepath.Join(root, ".codegraft", "design-spec.json"), spec); err != nil {
 		return Workflow{}, err
@@ -179,12 +191,17 @@ func RenderScreens(root, specPath, baseURL string) (Workflow, error) {
 	}
 	seen := map[string]bool{}
 	for _, screen := range screens.Screens {
-		if !safeID.MatchString(screen.ID) || seen[screen.ID] || screen.Title == "" || len(screen.Items) > 8 || len(screen.States) > 8 {
+		if !safeID.MatchString(screen.ID) || seen[screen.ID] || screen.Title == "" || len(screen.Items) > 8 || len(screen.States) > 8 || len(screen.Fields) > 12 {
 			return w, errors.New("invalid or duplicate screen")
 		}
 		seen[screen.ID] = true
 	}
-	if w.Stage == StageChangesRequested {
+	for _, screen := range screens.Screens {
+		if screen.Next != "" && !seen[screen.Next] {
+			return w, errors.New("screen next must reference an existing screen")
+		}
+	}
+	if w.Stage == StageChangesRequested || w.Stage == StageReviewing {
 		w.Revision++
 	}
 	w.PendingComments = 0
@@ -220,6 +237,14 @@ func RenderScreens(root, specPath, baseURL string) (Workflow, error) {
 			return w, err
 		}
 		view["preview"] = baseURL + "/.codegraft/cards/screens/" + fmt.Sprintf("r%d", w.Revision) + "/" + artifact
+		if design.Platform != "tui" {
+			if err = atomicWrite(filepath.Join(dir, screen.ID+".html"), []byte(renderPrototype(design, chosen, screen, screens.Screens, false))); err != nil {
+				return w, err
+			}
+			view["url"] = baseURL + "/.codegraft/cards/screens/" + fmt.Sprintf("r%d", w.Revision) + "/" + screen.ID + ".html"
+			view["surface"] = "browser"
+			view["prototype"] = true
+		}
 		views = append(views, view)
 	}
 	if err = AtomicJSON(filepath.Join(root, ".codegraft", "screen-spec.json"), screens); err != nil {

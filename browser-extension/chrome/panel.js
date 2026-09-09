@@ -67,3 +67,5 @@ $('approve').onclick=guard(async()=>{
 });
 
 $('nativeSave').onclick=guard(async()=>{await request('craft-native-comment',{text:$('nativeText').value});$('nativeText').value='';await load();note('Comentario guardado. Envía la revisión cuando esté lista.')});
+
+$('sharedStudio').onclick=guard(()=>request('craft-open-studio'));

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -222,6 +223,17 @@ func Dispatch(root string, message map[string]any) (map[string]any, error) {
 	if e != nil {
 		return nil, e
 	}
+	if stringField(message, "type") == "studio" {
+		var connection map[string]string
+		if err := readJSON(filepath.Join(root, ".craft", "studio-connection.json"), &connection); err != nil {
+			return nil, errors.New("abre craft_studio action local desde el agente primero")
+		}
+		u, err := url.Parse(connection["url"])
+		if err != nil || u.Scheme != "http" || u.Hostname() != "127.0.0.1" || u.Path != "/studio" || u.Fragment == "" {
+			return nil, errors.New("conexión local inválida")
+		}
+		return map[string]any{"ok": true, "url": u.String()}, nil
+	}
 	if stringField(message, "type") == "capture" {
 		return captureView(root, s, message)
 	}
@@ -364,6 +376,23 @@ func Dispatch(root string, message map[string]any) (map[string]any, error) {
 	}
 	if kind == "feedback.submitted" && len(comments) == 0 {
 		return nil, errors.New("no hay comentarios")
+	}
+	if kind == "design.approved" || kind == "implementation.requested" {
+		var studio struct {
+			Drafts []struct {
+				ProjectID   string `json:"projectId"`
+				Revision    string `json:"revision"`
+				DirectionID string `json:"directionId"`
+			} `json:"drafts"`
+		}
+		if err := readJSON(filepath.Join(root, ".craft", "studio-review.json"), &studio); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return nil, err
+		}
+		for _, draft := range studio.Drafts {
+			if draft.ProjectID == s.ProjectID && draft.Revision == s.Revision && draft.DirectionID == direction {
+				return nil, errors.New("envía primero los borradores de Studio")
+			}
+		}
 	}
 	if (kind == "design.approved" || kind == "implementation.requested") && len(comments) > 0 {
 		return nil, errors.New("envía primero los comentarios")

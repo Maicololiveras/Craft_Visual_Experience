@@ -1,6 +1,6 @@
 {
   "name": "craft-visual-experience",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Interactive design-to-code skill, MCP browser studio and deterministic visual workflow for coding agents.",
   "license": "MIT",
   "keywords": [
@@ -37,7 +37,8 @@
     "docs/studio.md",
     "docs/mcp.md",
     "docs/installation.md",
-    "docs/architecture.md"
+    "docs/architecture.md",
+    "docs/open-design-studio.md"
   ],
   "pi": {
     "skills": [
@@ -54,6 +55,7 @@
     "build:native": "node scripts/build_native.mjs",
     "test": "node --test browser-extension/tests/*.test.cjs",
     "validate": "python3 scripts/validate.py",
-    "package:extension": "python3 scripts/package_extension.py"
+    "package:extension": "python3 scripts/package_extension.py",
+    "test:flow": "node --test tests/open-design-flow.cjs"
   }
 }

@@ -33,6 +33,10 @@ Para Excalidraw, usar elementos nativos editables y grupos/frame con IDs únicos
 
 Si se solicita implementar, respetar el stack existente y entregar un flujo funcional antes de multiplicar pantallas. Utilizar la skill especializada del framework si está disponible, sin convertirla en dependencia obligatoria. Para apps de agentes, aplicar divulgación progresiva: Work muestra tarea/resultado/decisión; Dev puede exponer herramientas/diffs. Nunca mostrar razonamiento privado como registro técnico.
 
+## Studio abierto y contexto compacto
+
+Con MCP v1.5, leer [open-studio.md](references/open-studio.md) antes de navegar o consumir revisiones. Usar el Studio local si el host no presenta MCP Apps. Prototipos y aplicación real conservan URLs diferentes. Las acciones de aprobación pertenecen a la persona. La inspección por referencias y cursor evita repetir contexto; las capturas se solicitan cuando la decisión necesita evidencia visual.
+
 ## Previsualización y modo Debug
 
 Antes de código de producción, entregar un prototipo navegable de la dirección elegida con estados y transiciones reales del prototipo. Leer [motion-debug.md](references/motion-debug.md) para animación, accesibilidad y separación entre debug simulado y diagnóstico del programa real. Adaptar `assets/interactive-preview.html`; nunca usar una captura estática como evidencia de comportamiento. Respetar movimiento reducido.
