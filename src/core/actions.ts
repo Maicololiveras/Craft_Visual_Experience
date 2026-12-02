@@ -1,0 +1,201 @@
+import { setTimeout as sleep } from "node:timers/promises";
+import type { Page } from "./page.ts";
+import { ElementResolutionError, type Row } from "./snapshot.ts";
+import { Learnings } from "./learnings.ts";
+import { quick } from "./quick.ts";
+export type Step = {
+  action: string;
+  target?: string;
+  url?: string;
+  value?: string;
+  key?: string;
+  expression?: string;
+  timeoutMs?: number;
+  scope?: string;
+  diff?: boolean;
+  maxTokens?: number;
+};
+const learnings = new Learnings();
+function interact(path: string[], action: string, value: string) {
+  let root: Document | ShadowRoot = document;
+  let el: HTMLElement | null = null;
+  for (const [i, selector] of path.entries()) {
+    el = root.querySelector(selector);
+    if (!el) return false;
+    if (i < path.length - 1) {
+      if (!el.shadowRoot) return false;
+      root = el.shadowRoot;
+    }
+  }
+  if (!el) return false;
+  if (action === "click") el.click();
+  if (action === "press") el.focus();
+  if (action === "fill") {
+    if (
+      el instanceof HTMLInputElement ||
+      el instanceof HTMLTextAreaElement ||
+      el instanceof HTMLSelectElement
+    )
+      el.value = value;
+    else if (el.isContentEditable) el.textContent = value;
+    else throw new Error("Target cannot be filled");
+    el.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  return true;
+}
+async function element(
+  page: Page,
+  step: Step,
+  check: () => void,
+  site: string,
+) {
+  const key = step.target || "";
+  if (!key) throw new ElementResolutionError("permanent", "Missing target");
+  const ref = key.startsWith("@");
+  const explicit = key.startsWith("loc=");
+  let loc = ref
+    ? page.snapshots.locate(key)
+    : explicit
+      ? key.slice(4)
+      : undefined;
+  if (ref && !loc)
+    throw new ElementResolutionError("permanent", "Unknown snapshot reference");
+  if (explicit) {
+    try {
+      const p = JSON.parse(loc!);
+      if (
+        !Array.isArray(p) ||
+        p.length < 2 ||
+        !p.every((x) => typeof x === "string")
+      )
+        throw Error();
+    } catch {
+      throw new ElementResolutionError("permanent", "Invalid locator");
+    }
+  }
+  const learned = (await learnings.entries(site)).get(key);
+  loc ??= learned?.loc;
+  const rows = await page.rows();
+  let row = rows.find(
+    (r) =>
+      r.loc === loc &&
+      (!learned || (r.role === learned.role && r.name === learned.name)),
+  );
+  if (!row && !ref && !explicit) {
+    const matches = rows.filter((r) =>
+      learned
+        ? r.role === learned.role && r.name === learned.name
+        : r.name === key,
+    );
+    const candidates = matches.length
+      ? matches
+      : rows.filter((r) => r.name === (learned?.name || key));
+    if (candidates.length > 1)
+      throw new ElementResolutionError("permanent", "Ambiguous target: " + key);
+    row = candidates[0];
+  }
+  if (!row) {
+    if (learned) await learnings.record(site, key, null);
+    throw new ElementResolutionError("transient", "Target unavailable: " + key);
+  }
+  const [frameKey, ...path] = JSON.parse(row.loc);
+  const frame = (await page.frames()).find((f) => f.key === frameKey);
+  if (!frame) throw new ElementResolutionError("transient", "Frame changed");
+  check();
+  if (
+    !(await page.evaluate(
+      "(" +
+        interact.toString() +
+        ")(" +
+        [path, step.action, step.value || ""]
+          .map((v) => JSON.stringify(v))
+          .join(",") +
+        ")",
+      frame,
+    ))
+  )
+    throw new ElementResolutionError("transient", "DOM changed");
+  if (step.action === "press") {
+    const key = step.key;
+    if (!key) throw new Error("Expected key");
+    check();
+    await page.send(
+      "Input.dispatchKeyEvent",
+      {
+        type: "keyDown",
+        key,
+        text: key === "Enter" ? "\r" : key.length === 1 ? key : undefined,
+      },
+      frame.session,
+    );
+    await page.send(
+      "Input.dispatchKeyEvent",
+      { type: "keyUp", key },
+      frame.session,
+    );
+  }
+  if (!ref && !explicit) await learnings.record(site, key, row);
+}
+export async function run(page: Page, steps: Step[], check: () => void) {
+  const outputs: unknown[] = [];
+  for (const s of steps) {
+    check();
+    if (s.action === "navigate") {
+      if (!s.url || !page.policy.permits(s.url))
+        throw new Error("Navigation outside policy");
+      const result = await page.send("Page.navigate", { url: s.url });
+      if (result.errorText) throw new Error(result.errorText);
+      const until = Date.now() + 15000;
+      while (result.loaderId) {
+        check();
+        const { frameTree } = await page.send("Page.getFrameTree");
+        if (
+          frameTree.frame.loaderId === result.loaderId &&
+          (await page.evaluate("document.readyState !== 'loading'"))
+        )
+          break;
+        if (Date.now() > until) throw new Error("Navigation timeout");
+        await sleep(20);
+      }
+    } else if (["click", "fill", "press", "wait"].includes(s.action)) {
+      const site = await page.evaluate("location.href");
+      const until = Date.now() + (s.timeoutMs ?? 3000);
+      if (!Number.isFinite(until)) throw new Error("Invalid timeout");
+      while (true) {
+        check();
+        try {
+          await element(page, s, check, site);
+          break;
+        } catch (e) {
+          if (
+            !(e instanceof ElementResolutionError) ||
+            e.kind === "permanent" ||
+            Date.now() >= until
+          )
+            throw e;
+          await sleep(50);
+        }
+      }
+    } else if (s.action === "snapshot") outputs.push(await page.snapshot(s));
+    else if (s.action === "evaluate")
+      outputs.push(await page.evaluate(s.expression || "undefined"));
+    else if (["markdown", "screenshot", "capture", "pdf"].includes(s.action))
+      outputs.push(
+        await quick(
+          page,
+          s.action === "capture" ? "screenshot" : s.action,
+          s.maxTokens,
+        ),
+      );
+    else throw new Error("Unknown batch action: " + s.action);
+  }
+  if (steps.at(-1)?.action !== "snapshot")
+    outputs.push(await page.snapshot({ diff: true }));
+  return outputs;
+}
+export async function listLearnings(page: Page) {
+  return Object.fromEntries(
+    await learnings.entries(await page.evaluate("location.href")),
+  );
+}

@@ -1,66 +1,42 @@
 {
-  "name": "craft-visual-experience",
-  "version": "1.9.0",
-  "description": "Interactive design-to-code skill, MCP browser studio and deterministic visual workflow for coding agents.",
+  "name": "gentle-browser",
+  "version": "2.0.0",
+  "description": "Local Chromium task spaces and incremental semantic snapshots for Gentle Shell.",
+  "type": "module",
   "license": "MIT",
+  "repository": "github:Maicololiveras/Craft_Visual_Experience",
   "keywords": [
     "pi-package",
-    "agent-skills",
-    "ui",
-    "excalidraw",
-    "mcp",
-    "browser"
+    "gentle-shell-package",
+    "gentle-shell-extension",
+    "browser",
+    "cdp"
   ],
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/Maicololiveras/Craft_Visual_Experience.git"
+  "engines": {
+    "node": ">=22.13.0"
   },
-  "files": [
-    "skills",
-    "prompts",
-    "LICENSE",
-    "README.md",
-    "CHANGELOG.md",
-    "extensions",
-    "mcp",
-    "mcp.json",
-    "dist/codegraft",
-    "dist/codegraft-darwin-arm64",
-    "dist/codegraft-windows-amd64.exe",
-    "engine",
-    "adapters/browser_review.mjs",
-    "adapters/browser_session.mjs",
-    "adapters/screenview_lite.py",
-    "scripts/install_native_host.py",
-    "scripts/build_native.mjs",
-    "browser-extension/chrome",
-    "docs/codegraft.md",
-    "docs/studio.md",
-    "docs/mcp.md",
-    "docs/installation.md",
-    "docs/architecture.md",
-    "docs/open-design-studio.md",
-    "docs/design-editor.md",
-    "docs/generated-artwork.md"
-  ],
   "pi": {
-    "skills": [
-      "./skills"
-    ],
-    "prompts": [
-      "./prompts"
-    ],
     "extensions": [
-      "./extensions"
+      "./src/extension/index.ts"
     ]
   },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE",
+    "BENCHMARKS.md"
+  ],
   "scripts": {
-    "build:native": "node scripts/build_native.mjs",
-    "test": "node --test browser-extension/tests/*.test.cjs",
-    "validate": "python3 scripts/validate.py",
-    "package:extension": "python3 scripts/package_extension.py",
-    "test:flow": "node --test tests/open-design-flow.cjs tests/design-editor-flow.cjs tests/artwork-flow.cjs tests/canvas-flow.cjs",
-    "test:all": "node scripts/test_all.mjs",
-    "test:browser": "node scripts/test_all.mjs --browser-only"
-  }
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "benchmark": "node --experimental-strip-types scripts/benchmark.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.8.0"
+  },
+  "os": [
+    "win32",
+    "darwin"
+  ]
 }
