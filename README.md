@@ -4,7 +4,7 @@ Extensión de Gentle Shell para trabajar con un Chromium local desde el agente. 
 
 ## Instalar
 
-Necesitas Gentle Shell, Node 22.13 o posterior y Chrome, Chromium, Edge o Brave. Si el navegador está en una ubicación personalizada, configura `GENTLE_BROWSER_EXECUTABLE` con la ruta al ejecutable.
+Plataformas de distribución: Windows x64 y macOS (Intel y Apple Silicon). Necesitas Gentle Shell, Node 22.13 o posterior y Chrome, Chromium, Edge o Brave. Si el navegador está en una ubicación personalizada, configura `GENTLE_BROWSER_EXECUTABLE` con la ruta al ejecutable.
 
 ```sh
 gentle-shell install git:github.com/Maicololiveras/Craft_Visual_Experience
@@ -47,7 +47,7 @@ El despachador `browser` admite las mismas operaciones con `action` sin prefijo.
 - **allowOrigins** acepta orígenes HTTP(S) exactos. Se inspeccionan las cabeceras de las navegaciones Document. CSS, imágenes, fuentes y scripts se transfieren en Chromium. Las páginas reciben restricciones de conexiones y workers, que pueden afectar aplicaciones con workers o APIs en otros orígenes. El alcance es la pestaña administrada. La extensión admite JavaScript de confianza mediante evaluate.
 - Los learnings se guardan por origen en `$XDG_DATA_HOME/gentle-browser/learnings`, con respaldo en `~/.local/share`, o en `%LOCALAPPDATA%\gentle-browser\learnings` en Windows. Se guardan el nombre, rol y localizador después de verificar el elemento. Los valores de los formularios quedan fuera del registro.
 
-## Resultados
+## Resultados de desarrollo en Linux
 
 | Prueba | Gentle Browser | Craft anterior | ego-lite | Steel Browser |
 | --- | ---: | ---: | --- | --- |

@@ -22,13 +22,6 @@ export const dataDir = () =>
     "gentle-browser",
   );
 async function executable() {
-  const names = [
-    "google-chrome",
-    "chromium",
-    "chromium-browser",
-    "brave-browser",
-    "microsoft-edge",
-  ];
   const candidates = [
     process.env.GENTLE_BROWSER_EXECUTABLE,
     ...["Google Chrome", "Chromium", "Brave Browser", "Microsoft Edge"].flatMap(
@@ -51,9 +44,6 @@ async function executable() {
           "Chromium/Application/chrome.exe",
         ].map((p) => join(dir!, p)),
       ),
-    ...(process.env.PATH || "")
-      .split(process.platform === "win32" ? ";" : ":")
-      .flatMap((dir) => names.map((n) => join(dir, n))),
   ];
   for (const path of candidates)
     if (path) {
@@ -100,6 +90,13 @@ export async function launch(name: string, options: Options) {
       "--remote-debugging-address=127.0.0.1",
       "--user-data-dir=" + profile,
       "--no-first-run",
+      "--disable-search-engine-choice-screen",
+      "--disable-background-networking",
+      "--disable-component-update",
+      "--enable-automation",
+      "--disable-background-timer-throttling",
+      "--disable-renderer-backgrounding",
+      "--disable-backgrounding-occluded-windows",
       "--no-default-browser-check",
       ...(options.headless === false ? [] : ["--headless"]),
       "about:blank",

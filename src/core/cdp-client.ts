@@ -10,6 +10,7 @@ export class CDP extends EventEmitter {
     this.socket = socket;
     socket.onmessage = (event) => {
       const message = JSON.parse(String(event.data));
+      if(process.env.GENTLE_BROWSER_TRACE)console.error("CDP received",message.id??message.method,message.sessionId??"browser");
       if (message.id)
         this.pending.get(message.id)?.(
           message.error && new Error(message.error.message),
@@ -49,6 +50,7 @@ export class CDP extends EventEmitter {
     if (this.socket.readyState !== WebSocket.OPEN)
       return Promise.reject(new Error("CDP disconnected"));
     const id = ++this.sequence;
+    if(process.env.GENTLE_BROWSER_TRACE)console.error("CDP send",id,method,sessionId??"browser");
     return new Promise((resolve, reject) => {
       const timer = setTimeout(
         () => settle(new Error(method + " timed out")),

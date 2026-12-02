@@ -25,8 +25,10 @@ async function sample(fn: () => Promise<unknown>) {
 }
 function memory(...roots: number[]) {
   let chromiumMiB: number | null = roots.length ? null : 0;
-  if (process.platform !== "win32" && roots.length) {
-    const children = execFileSync("ps", ["-axo", "pid=,ppid=,rss="], {
+  if (roots.length) {
+    const children:number[][] = process.platform==="win32"
+      ? JSON.parse(execFileSync("powershell.exe",["-NoProfile","-Command","Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,WorkingSetSize | ConvertTo-Json -Compress"],{encoding:"utf8"})).map((p:{ProcessId:number,ParentProcessId:number,WorkingSetSize:number})=>[p.ProcessId,p.ParentProcessId,Number(p.WorkingSetSize)/1024])
+      : execFileSync("ps", ["-axo", "pid=,ppid=,rss="], {
       encoding: "utf8",
     })
       .trim()

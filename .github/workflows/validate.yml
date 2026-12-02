@@ -1,5 +1,9 @@
 name: Validate Gentle Browser
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -7,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [windows-latest, macos-15-intel, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -22,5 +26,15 @@ jobs:
       - run: npm run typecheck
       - run: npm test
         env:
+          GENTLE_BROWSER_TRACE: '1'
           GENTLE_BROWSER_EXECUTABLE: ${{ steps.chrome.outputs.chrome-path }}
       - run: npm pack --dry-run
+      - name: Measure browser on runner
+        shell: bash
+        run: node --experimental-strip-types scripts/benchmark.ts > benchmark.json
+        env:
+          GENTLE_BROWSER_EXECUTABLE: ${{ steps.chrome.outputs.chrome-path }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-${{ matrix.os }}
+          path: benchmark.json

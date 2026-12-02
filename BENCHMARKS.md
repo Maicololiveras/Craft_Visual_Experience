@@ -26,6 +26,6 @@ La suma de RSS cuenta páginas compartidas en cada proceso. Son muestras puntual
 
 ## Reproducir
 
-Ejecuta `npm ci`, `npm test` y `npm run benchmark` con un Chromium instalado. `ROUNDS` controla las repeticiones. Define `GENTLE_BROWSER_EXECUTABLE` para fijar el ejecutable y `BENCH_PLAYWRIGHT` con la ruta absoluta a una instalación externa de Playwright para reproducir el brazo histórico. El benchmark emite JSON y usa null para los comparadores omitidos. En Windows la suma de RSS de Chromium se informa como null.
+Ejecuta `npm ci`, `npm test` y `npm run benchmark` con un Chromium instalado. `ROUNDS` controla las repeticiones. Define `GENTLE_BROWSER_EXECUTABLE` para fijar el ejecutable y `BENCH_PLAYWRIGHT` con la ruta absoluta a una instalación externa de Playwright para reproducir el brazo histórico. El benchmark emite JSON y usa null para los comparadores omitidos. En Windows se suma el working set de cada proceso mediante Win32_Process. La CI guarda una medición por plataforma como artefacto JSON.
 
 Para comparar capturas con un servidor Steel local ya iniciado, configura `BENCH_STEEL_URL` con su URL. El runner comprueba que ambos brazos devuelvan PNG. La sesión de medición publicada no obtuvo resultados de ese brazo. El binario oficial de ego-lite para Linux no estaba disponible en la revisión contrastada.
