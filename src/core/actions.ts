@@ -119,19 +119,20 @@ async function element(
   if (step.action === "press") {
     const key = step.key;
     if (!key) throw new Error("Expected key");
+    const keyboard = key === "Enter" ? { key, code: "Enter", windowsVirtualKeyCode: 13 } : { key };
     check();
     await page.send(
       "Input.dispatchKeyEvent",
       {
         type: "keyDown",
-        key,
+        ...keyboard,
         text: key === "Enter" ? "\r" : key.length === 1 ? key : undefined,
       },
       frame.session,
     );
     await page.send(
       "Input.dispatchKeyEvent",
-      { type: "keyUp", key },
+      { type: "keyUp", ...keyboard },
       frame.session,
     );
   }

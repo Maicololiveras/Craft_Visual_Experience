@@ -141,3 +141,18 @@ test("navigation accepts a successful document with an empty HTTP reason phrase"
   await run(page, [{ action: "navigate", url }], () => {});
   assert.equal(await page.evaluate("document.querySelector('h1').textContent"), "Loaded");
 });
+
+test("press Enter submits the focused search form with a physical Enter key", async t => {
+  const host = await fixture();
+  const spaces = new Spaces();
+  t.after(async () => { await spaces.shutdown(); await host.close(); });
+  const page = (await spaces.useOrCreateTaskSpace("search")).page();
+  await run(page,[{action:"navigate",url:host.url}],()=>{});
+  await page.evaluate(`document.body.innerHTML = '<form action="/frame"><input aria-label="Buscar" name="q"></form>';
+    document.addEventListener('keydown', e => sessionStorage.setItem('enter', JSON.stringify([e.key,e.code,e.keyCode])), {once:true});`);
+  await run(page,[{action:"fill",target:"Buscar",value:"Medellín"},
+    {action:"press",target:"Buscar",key:"Enter"}],()=>{});
+  assert.deepEqual(JSON.parse(await page.evaluate("sessionStorage.getItem('enter')")),["Enter","Enter",13]);
+  await run(page,[{action:"wait",target:"Frame button"}],()=>{});
+  assert.equal(await page.evaluate("new URL(location.href).searchParams.get('q')"), "Medellín");
+});

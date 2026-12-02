@@ -31,7 +31,7 @@ export async function fixture() {
       return;
     }
     res.setHeader("Content-Type", "text/html;charset=utf-8");
-    if (path === "/frame") {
+    if (path.split("?")[0] === "/frame") {
       res.end('<button id="frame">Frame button</button>');
       return;
     }

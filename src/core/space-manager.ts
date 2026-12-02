@@ -1,7 +1,20 @@
 import { launch, type Options } from "./launcher.ts";
 import { Page } from "./page.ts";
 import { networkPolicy } from "./network-guard.ts";
+export const assistanceLabels = {
+  login: "Inicia sesión",
+  verification: "Completa la verificación del sitio",
+  decision: "Revisa la página y toma una decisión",
+} as const;
+export type Assistance = {
+  reason: keyof typeof assistanceLabels;
+  pageId: string;
+};
 export class TaskSpace {
+  pending?: Assistance;
+  private onResume?: () => void;
+  private activeReads = new Set<Promise<unknown>>();
+  private ownerChanged: (owner: "human" | "agent") => void;
   name: string;
   owner: "agent" | "human" = "agent";
   epoch = 0;
@@ -15,7 +28,9 @@ export class TaskSpace {
     runtime: Awaited<ReturnType<typeof launch>>,
     policy: ReturnType<typeof networkPolicy>,
     visible: boolean,
+    ownerChanged: (owner: "human" | "agent") => void = () => {},
   ) {
+    this.ownerChanged = ownerChanged;
     this.visible = visible;
     this.name = name;
     this.runtime = runtime;
@@ -32,11 +47,51 @@ export class TaskSpace {
   }
   handOff() {
     this.epoch++;
-    return (this.owner = "human");
+    this.owner = "human";
+    this.ownerChanged(this.owner);
+    return this.owner;
   }
   takeOver() {
     this.epoch++;
-    return (this.owner = "agent");
+    this.owner = "agent";
+    this.ownerChanged(this.owner);
+    const notify = this.onResume;
+    this.pending = undefined;
+    this.onResume = undefined;
+    notify?.();
+    return this.owner;
+  }
+  async requestHuman(
+    request: Assistance,
+    ready: () => void,
+    resumed: () => void,
+  ) {
+    if (!this.visible)
+      throw new Error(
+        "Human assistance requires a visible space (headless: false)",
+      );
+    const page = this.page(request.pageId);
+    if (this.pending) return this.pending;
+    this.pending = request;
+    this.onResume = resumed;
+    this.handOff();
+    await Promise.allSettled([...this.tails.values(), ...this.activeReads]);
+    if (this.pending === request) {
+      await page.send("Page.bringToFront").catch(() => {});
+      if (this.pending === request) ready();
+    }
+    return this.pending;
+  }
+  async read<T>(fn: () => Promise<T>) {
+    if (this.pending)
+      throw new Error("Waiting for the person to return control");
+    const operation = fn();
+    this.activeReads.add(operation);
+    try {
+      return await operation;
+    } finally {
+      this.activeReads.delete(operation);
+    }
   }
   async newPage() {
     if (this.owner !== "agent") throw new Error("Human owns this space");
@@ -54,9 +109,11 @@ export class TaskSpace {
       try {
         await page.initialize();
         if (this.visible)
-          await page.enableHandoff((owner) =>
-            owner === "agent" ? this.takeOver() : this.handOff(),
-          );
+          await page.enableHandoff((owner) => {
+            if (this.pending && this.pending.pageId !== page.id) return;
+            if (owner === "agent") this.takeOver();
+            else this.handOff();
+          });
       } catch (e) {
         await page.close();
         throw e;
@@ -94,6 +151,8 @@ export class TaskSpace {
     return next;
   }
   async close() {
+    this.pending = undefined;
+    this.onResume = undefined;
     this.handOff();
     await Promise.allSettled([...this.handles.values()].map((p) => p.close()));
     await this.runtime.close();
@@ -107,6 +166,7 @@ export class Spaces {
       space: Promise<TaskSpace>;
       options: Options;
       expires?: NodeJS.Timeout;
+      human?: boolean;
       users: number;
     }
   >();
@@ -142,6 +202,11 @@ export class Spaces {
           await launch(name, opts),
           policy,
           opts.headless === false || opts.mode === "attached",
+          (owner) => {
+            if (!entry || this.entries.get(name) !== entry) return;
+            entry.human = owner === "human";
+            this.arm(name, entry);
+          },
         );
         try {
           await task.newPage();
@@ -165,7 +230,7 @@ export class Spaces {
     entry: NonNullable<ReturnType<typeof this.entries.get>>,
   ) {
     clearTimeout(entry.expires);
-    if (!entry.users && entry.options.mode === "ephemeral")
+    if (!entry.human && !entry.users && entry.options.mode === "ephemeral")
       entry.expires = setTimeout(
         () => void this.close(name).catch(() => {}),
         entry.options.ttlMs ?? 300000,
@@ -187,6 +252,9 @@ export class Spaces {
       entry.users--;
       if (this.entries.get(name) === entry) this.arm(name, entry);
     }
+  }
+  existing(name: string) {
+    return this.entries.get(name)?.space;
   }
   names() {
     return [...this.entries.keys()];

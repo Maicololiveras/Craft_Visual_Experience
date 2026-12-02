@@ -45,6 +45,18 @@ Para mantener tu navegación personal separada, usa uno de los dos perfiles admi
 
 Hoy el nombre identifica al espacio dentro de la instancia de la extensión. Omitirlo selecciona `default`. Las llamadas de una misma instancia que usan el mismo nombre comparten el espacio. La asignación y el control de acceso por identidad de agente son una mejora propuesta. Los localizadores aprendidos actualmente se comparten por origen.
 
+## Cuando el agente necesita tu ayuda
+
+Para tareas que requieren una cuenta, pide un espacio visible desde el principio. Elige `ephemeral` para un acceso puntual o `persistent` con un nombre propio para recordar la sesión en ese equipo. Un ejemplo que puedes pegar en Gentle Shell:
+
+> Abre un espacio visible llamado portal-trabajo con perfil persistente. Cuando el sitio pida iniciar sesión, usa requestHuman con motivo login y espera. Yo escribiré las credenciales en el navegador. Cuando te devuelva el control, comprueba que llegamos a la página esperada.
+
+1. El agente identifica que necesita un inicio de sesión, una verificación o una decisión. Llama a `craft_browser` con `{"action":"requestHuman","name":"portal-trabajo","reason":"login"}` y termina su turno. Los demás motivos son `verification` y `decision`.
+2. Gentle Browser pone la pestaña al frente y publica el motivo en Gentle Shell. Durante la solicitud, el espacio suspende el cierre por inactividad y las herramientas de ese espacio dejan de aceptar nuevas acciones, lecturas y capturas del agente.
+3. Completa el paso directamente en la ventana. Pulsa **Devolver al agente** o escribe `/browser-resume portal-trabajo` en Gentle Shell. El agente recibe un nuevo turno para comprobar el resultado y continuar. Puedes consultar la solicitud con la acción `space`.
+
+El aviso se entrega dentro de Gentle Shell cuando el agente lo solicita. Mantén la sesión de Shell abierta durante el relevo. Al usar una lista de orígenes permitidos, incluye los orígenes del proveedor de identidad que necesite tu aplicación.
+
 ## Operaciones del navegador
 
 Para interactuar, usa el nombre accesible, la referencia de un snapshot previo, por ejemplo `@1`, o `loc=` seguido del localizador. Un nombre ambiguo falla inmediatamente. Los nombres aprendidos se verifican de nuevo contra el DOM. `steps` admite `navigate`, `wait`, `click`, `fill`, `press`, `evaluate`, `snapshot`, `capture`, `screenshot`, `markdown` y `pdf`. Los pasos anteriores a un error pueden haber tenido efecto.
