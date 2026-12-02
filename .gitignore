@@ -1,16 +1,3 @@
 node_modules/
-__pycache__/
-*.pyc
-.venv/
-dist/
 artifacts/
-.env
-.env.*
-!.env.example
-
-.craft/
-native-host/config.json
-
-.codegraft/evidence/
-.codegraft/findings/
-.codegraft/thumbnails/
+*.tgz

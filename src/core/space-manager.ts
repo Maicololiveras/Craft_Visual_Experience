@@ -1,0 +1,204 @@
+import { launch, type Options } from "./launcher.ts";
+import { Page } from "./page.ts";
+import { networkPolicy } from "./network-guard.ts";
+export class TaskSpace {
+  name: string;
+  owner: "agent" | "human" = "agent";
+  epoch = 0;
+  private visible: boolean;
+  private handles = new Map<string, Page>();
+  private tails = new Map<string, Promise<unknown>>();
+  private runtime: Awaited<ReturnType<typeof launch>>;
+  private policy: ReturnType<typeof networkPolicy>;
+  constructor(
+    name: string,
+    runtime: Awaited<ReturnType<typeof launch>>,
+    policy: ReturnType<typeof networkPolicy>,
+    visible: boolean,
+  ) {
+    this.visible = visible;
+    this.name = name;
+    this.runtime = runtime;
+    this.policy = policy;
+  }
+  get pid() {
+    return this.runtime.pid;
+  }
+  pages() {
+    return [...this.handles.keys()];
+  }
+  tabs() {
+    return this.pages();
+  }
+  handOff() {
+    this.epoch++;
+    return (this.owner = "human");
+  }
+  takeOver() {
+    this.epoch++;
+    return (this.owner = "agent");
+  }
+  async newPage() {
+    if (this.owner !== "agent") throw new Error("Human owns this space");
+    const { client } = this.runtime;
+    const { targetId } = await client.send("Target.createTarget", {
+      url: "about:blank",
+      background: true,
+    });
+    try {
+      const { sessionId } = await client.send("Target.attachToTarget", {
+        targetId,
+        flatten: true,
+      });
+      const page = new Page(client, targetId, sessionId, this.policy);
+      try {
+        await page.initialize();
+        if (this.visible)
+          await page.enableHandoff((owner) =>
+            owner === "agent" ? this.takeOver() : this.handOff(),
+          );
+      } catch (e) {
+        await page.close();
+        throw e;
+      }
+      this.handles.set(targetId, page);
+      return page;
+    } catch (e) {
+      await client.send("Target.closeTarget", { targetId }).catch(() => {});
+      throw e;
+    }
+  }
+  page(id = this.pages()[0]) {
+    const page = this.handles.get(id);
+    if (!page) throw new Error("Unknown page in this space");
+    return page;
+  }
+  mutate<T>(id: string, fn: (check: () => void) => Promise<T>) {
+    const epoch = this.epoch;
+    const check = () => {
+      if (epoch !== this.epoch || this.owner !== "agent")
+        throw new Error("Control changed; batch stopped");
+    };
+    const previous = this.tails.get(id) || Promise.resolve();
+    const next = previous
+      .catch(() => {})
+      .then(() => {
+        check();
+        return fn(check);
+      });
+    this.tails.set(id, next);
+    const clear = () => {
+      if (this.tails.get(id) === next) this.tails.delete(id);
+    };
+    next.then(clear, clear);
+    return next;
+  }
+  async close() {
+    this.handOff();
+    await Promise.allSettled([...this.handles.values()].map((p) => p.close()));
+    await this.runtime.close();
+    this.handles.clear();
+  }
+}
+export class Spaces {
+  private entries = new Map<
+    string,
+    {
+      space: Promise<TaskSpace>;
+      options: Options;
+      expires?: NodeJS.Timeout;
+      users: number;
+    }
+  >();
+  async useOrCreateTaskSpace(name: string, options?: Options) {
+    if (!name || name.length > 100)
+      throw new Error("Expected a space name of 1–100 characters");
+    let entry = this.entries.get(name);
+    if (
+      entry &&
+      options &&
+      Object.entries(options).some(
+        ([k, v]) =>
+          JSON.stringify(v) !==
+          JSON.stringify(entry!.options[k as keyof Options]),
+      )
+    )
+      throw new Error("Space already exists with different options");
+    if (!entry) {
+      const opts = { mode: "ephemeral" as const, ...options };
+      if (!["ephemeral", "attached", "persistent"].includes(opts.mode))
+        throw new Error("Unknown mode");
+      if (
+        opts.ttlMs !== undefined &&
+        (!Number.isSafeInteger(opts.ttlMs) ||
+          opts.ttlMs <= 0 ||
+          opts.ttlMs > 2147483647)
+      )
+        throw new Error("Invalid TTL");
+      const policy = networkPolicy(opts.allowOrigins);
+      const space = (async () => {
+        const task = new TaskSpace(
+          name,
+          await launch(name, opts),
+          policy,
+          opts.headless === false || opts.mode === "attached",
+        );
+        try {
+          await task.newPage();
+          return task;
+        } catch (e) {
+          await task.close();
+          throw e;
+        }
+      })();
+      entry = { space, options: opts, users: 0 };
+      this.entries.set(name, entry);
+      space.catch(() => {
+        if (this.entries.get(name) === entry) this.entries.delete(name);
+      });
+    }
+    this.arm(name, entry);
+    return entry.space;
+  }
+  private arm(
+    name: string,
+    entry: NonNullable<ReturnType<typeof this.entries.get>>,
+  ) {
+    clearTimeout(entry.expires);
+    if (!entry.users && entry.options.mode === "ephemeral")
+      entry.expires = setTimeout(
+        () => void this.close(name).catch(() => {}),
+        entry.options.ttlMs ?? 300000,
+      ).unref();
+  }
+  async use<T>(
+    name: string,
+    options: Options | undefined,
+    fn: (space: TaskSpace) => Promise<T>,
+  ) {
+    const opening = this.useOrCreateTaskSpace(name, options);
+    const entry = this.entries.get(name);
+    if (!entry) return await opening.then(fn);
+    entry.users++;
+    clearTimeout(entry.expires);
+    try {
+      return await fn(await opening);
+    } finally {
+      entry.users--;
+      if (this.entries.get(name) === entry) this.arm(name, entry);
+    }
+  }
+  names() {
+    return [...this.entries.keys()];
+  }
+  async close(name: string) {
+    const e = this.entries.get(name);
+    if (!e) return;
+    this.entries.delete(name);
+    clearTimeout(e.expires);
+    await (await e.space).close();
+  }
+  async shutdown() {
+    await Promise.allSettled(this.names().map((n) => this.close(n)));
+  }
+}

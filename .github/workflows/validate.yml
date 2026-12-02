@@ -1,59 +1,12 @@
-name: Validate
+name: Validate Gentle Browser
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
-  mcp-browser:
+  browser:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.62.1 @modelcontextprotocol/ext-apps@1.7.2
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.27.x'
-          cache: false
-      - run: npm run build:native
-      - name: Exclude unrelated Google Chrome APT source
-        if: runner.os == 'Linux'
-        # The hosted runner adds Chrome's repository. Its index can be out of
-        # sync and fail apt update before Playwright installs Ubuntu libraries.
-        # Playwright downloads its own Chromium; keep APT integrity checks on.
-        run: |
-          sudo python3 - <<'PY'
-          from pathlib import Path
-          import re
-
-          for source in Path('/etc/apt/sources.list.d').iterdir():
-              if source.suffix not in ('.list', '.sources'):
-                  continue
-              active = '\n'.join(line for line in source.read_text().splitlines()
-                                 if not line.lstrip().startswith('#'))
-              if re.search(r'https?://dl\.google\.com/linux/(?:chrome|chrome-stable)/deb(?:/|\s|$)', active):
-                  source.rename(source.with_name(source.name + '.disabled'))
-                  print(f'Disabled unused Chrome source: {source.name}')
-          PY
-      - run: npx playwright install --with-deps chromium
-      - run: xvfb-run -a npm run test:browser
-        if: runner.os == 'Linux'
-        env:
-          CRAFT_TEST_HEADED: '1'
-      - run: npm run test:browser
-        if: runner.os == 'Windows'
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: open-design-studio-evidence-${{ runner.os }}
-          path: artifacts/
-  portable:
-    strategy:
-      matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
@@ -61,44 +14,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - uses: actions/setup-python@v5
+      - uses: browser-actions/setup-chrome@v2
+        id: chrome
         with:
-          python-version: '3.12'
-      - run: python scripts/validate.py
+          chrome-version: stable
+      - run: npm ci
+      - run: npm run typecheck
       - run: npm test
+        env:
+          GENTLE_BROWSER_EXECUTABLE: ${{ steps.chrome.outputs.chrome-path }}
       - run: npm pack --dry-run
-  extension:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: python scripts/package_extension.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: visual-feedback-extension
-          path: dist/visual-feedback-extension.zip
-  native-go:
-    strategy:
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.27.x'
-          cache: false
-      - run: go -C engine fmt ./...
-      - run: git diff --exit-code -- engine
-      - run: go -C engine test ./...
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm run build:native
-      - run: node --test tests/open-design-flow.cjs tests/design-editor-flow.cjs tests/artwork-flow.cjs tests/canvas-flow.cjs
-      - uses: actions/upload-artifact@v4
-        with:
-          name: codegraft-${{ runner.os }}
-          path: dist/codegraft*
