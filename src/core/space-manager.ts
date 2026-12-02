@@ -177,10 +177,27 @@ export class TaskSpace {
       try {
         await page.initialize();
         if (popup) {
-          const { frameTree } = await page.send("Page.getFrameTree");
-          if (!this.policy.permits(frameTree.frame.url))
-            throw new Error("Popup left allowed origins");
-          page.origin = new URL(frameTree.frame.url).origin;
+          // TargetInfo can announce the destination before the first document commits.
+          const deadline = Date.now() + 5000;
+          for (;;) {
+            const { frameTree } = await page.send("Page.getFrameTree");
+            const url = frameTree.frame.url as string;
+            if (this.policy.permits(url)) {
+              page.origin = new URL(url).origin;
+              break;
+            }
+            if (
+              (url && url !== "about:blank" && url !== ":") ||
+              Date.now() >= deadline ||
+              this.epoch !== epoch
+            )
+              throw new Error(
+                "Popup did not commit an allowed document (" +
+                  (url.split(":")[0] || "initial") +
+                  ")",
+              );
+            await new Promise((resolve) => setTimeout(resolve, 50));
+          }
         }
         if (this.visible)
           await page.enableHandoff((owner) => {
