@@ -47,6 +47,10 @@ Gentle Browser usa la identidad de sesión de Pi para separar espacios, perfiles
 
 Para ahorrar contexto, usa `compact: true` en `run` cuando ya sabes qué condición comprobar. El lote omite la lectura automática final del DOM y devuelve el número de pasos terminados junto con los resultados solicitados, incluido el identificador de popup. Una captura o un snapshot explícito siguen disponibles. La captura visual inicial devuelve solo las dimensiones; la comparación final muestra una imagen.
 
+### Confirmar que una búsqueda terminó
+
+Envía `fill` y `press` con `key: "Enter"` dentro del mismo lote que la comprobación del resultado. Usa `waitForHeading` si conoces el encabezado, `waitForUrl` para una URL exacta o `wait` para un control propio de la página de resultados. En modo compacto, terminar con `press` solo confirma el envío de la tecla. Si hay dos botones con el mismo nombre, el error ofrece hasta tres localizadores; también puedes limitar la búsqueda con `scope` (selector CSS).
+
 ### Retomar un login en otra pestaña
 
 1. Incluye el clic y `waitForNewTab` en el mismo lote. Usa el `pageId` devuelto para pedir `requestHuman` con motivo `login`.

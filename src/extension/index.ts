@@ -412,6 +412,7 @@ export function browserExtension(pi: {
             promptSnippet:
               "Work in a session-isolated local Chromium window with human takeover.",
             promptGuidelines: [
+              "After Enter, verify the expected result in the same batch with waitForHeading, waitForUrl or wait. Key dispatch alone does not confirm submission. On ambiguous targets narrow scope or inspect the suggested locators.",
               "For a visible isolated task use craft_browser with headless: false. Use compact: true for batches with a known outcome, and request a scoped snapshot when evidence is needed. Keep the same space and pageId throughout the task.",
               "When login or verification needs the user, requestHuman on that page and end the turn. On resume read a fresh snapshot. After a partial failure consult history before repeating an action.",
             ],

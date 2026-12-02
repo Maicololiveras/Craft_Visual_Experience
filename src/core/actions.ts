@@ -29,8 +29,26 @@ function interact(path: string[], action: string, value: string) {
   }
   if (!el) return false;
   if (action === "click") el.click();
-  if (action === "press") el.focus();
+  if (action === "press") {
+    el.focus();
+    if (root.activeElement !== el)
+      throw new Error("Keyboard target did not receive focus");
+  }
   if (action === "fill") {
+    if (
+      value &&
+      (el instanceof HTMLTextAreaElement ||
+        (el instanceof HTMLInputElement &&
+          ["text", "search", "url", "tel", "email", "password"].includes(
+            el.type,
+          )))
+    ) {
+      el.focus();
+      if (root.activeElement !== el || el.readOnly || el.disabled)
+        throw new Error("Text field cannot receive input");
+      el.select();
+      return "insertText";
+    }
     if (
       el instanceof HTMLInputElement ||
       el instanceof HTMLTextAreaElement ||
@@ -76,7 +94,7 @@ async function element(
   }
   const learned = (await page.learnings.entries(site)).get(key);
   loc ??= learned?.loc;
-  const rows = await page.rows();
+  const rows = await page.rows(step.scope);
   let row = rows.find(
     (r) =>
       r.loc === loc &&
@@ -92,7 +110,18 @@ async function element(
       ? matches
       : rows.filter((r) => r.name === (learned?.name || key));
     if (candidates.length > 1)
-      throw new ElementResolutionError("permanent", "Ambiguous target: " + key);
+      throw new ElementResolutionError(
+        "permanent",
+        "Ambiguous target: " +
+          key +
+          " (" +
+          candidates.length +
+          " matches). Use scope or one of these locators: " +
+          candidates
+            .slice(0, 3)
+            .map((r) => "loc=" + r.loc)
+            .join(" | "),
+      );
     row = candidates[0];
   }
   if (!row) {
@@ -103,20 +132,23 @@ async function element(
   const frame = (await page.frames()).find((f) => f.key === frameKey);
   if (!frame) throw new ElementResolutionError("transient", "Frame changed");
   check();
-  if (
-    !(await page.evaluate(
-      "(" +
-        interact.toString() +
-        ")(" +
-        [path, step.action, step.value || ""]
-          .map((v) => JSON.stringify(v))
-          .join(",") +
-        ")",
-      frame,
-      step.action === "click",
-    ))
-  )
+  const interaction = await page.evaluate(
+    "(" +
+      interact.toString() +
+      ")(" +
+      [path, step.action, step.value || ""]
+        .map((v) => JSON.stringify(v))
+        .join(",") +
+      ")",
+    frame,
+    step.action === "click",
+  );
+  if (!interaction)
     throw new ElementResolutionError("transient", "DOM changed");
+  if (interaction === "insertText") {
+    check();
+    await page.send("Input.insertText", { text: step.value }, frame.session);
+  }
   if (step.action === "press") {
     const key = step.key;
     if (!key) throw new Error("Expected key");
@@ -177,7 +209,13 @@ export async function run(
         if (!s.url || !page.policy.permits(s.url))
           throw new Error("Navigation outside policy");
         const result = await page.send("Page.navigate", { url: s.url });
-        if (result.errorText) throw new Error(result.errorText);
+        if (result.errorText)
+          throw new Error(
+            "Navigation to " +
+              new URL(s.url).origin +
+              " failed: " +
+              result.errorText,
+          );
         const until = Date.now() + 15000;
         while (result.loaderId) {
           check();
@@ -239,7 +277,17 @@ export async function run(
           }
           if (Date.now() >= deadline)
             throw new Error(
-              s.action + " timed out on " + (page.origin ?? "current page"),
+              s.action +
+                " timed out after " +
+                (s.timeoutMs ?? 5000) +
+                " ms on " +
+                (page.origin ?? "current page") +
+                "; expected " +
+                (s.action === "waitForHeading"
+                  ? "heading was not observed"
+                  : s.action === "waitForNewTab"
+                    ? "allowed popup was not observed"
+                    : "URL was not reached"),
             );
           await sleep(50);
         }
@@ -276,13 +324,30 @@ export async function run(
       else throw new Error("Unknown batch action: " + s.action);
     } catch (error) {
       onStep?.(completed, "failed");
+      if (error instanceof Error)
+        error.message =
+          "Step " +
+          (completed + 1) +
+          "/" +
+          steps.length +
+          " (" +
+          s.action +
+          ") on " +
+          (page.origin ?? "initial page") +
+          ": " +
+          error.message;
       throw error;
     }
     onStep?.(completed, "completed");
     completed++;
   }
   check();
-  if (compact) outputs.push({ completed });
+  if (compact)
+    outputs.push(
+      steps.at(-1)?.action === "press"
+        ? { completed, outcome: "key dispatched; page effect unverified" }
+        : { completed },
+    );
   else if (steps.at(-1)?.action !== "snapshot")
     outputs.push(await page.snapshot({ diff: true }));
   check();

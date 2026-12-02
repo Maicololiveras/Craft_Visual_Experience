@@ -15,6 +15,27 @@ export class ElementResolutionError extends Error {
 // Serialized into each isolated frame world. Locators encode shadow boundaries as JSON.
 export function scan(scope?: string) {
   const rows: Row[] = [];
+  function labelText(el?: Element | null): string {
+    if (!el) return "";
+    // innerText on hidden ARIA labels falls back to textContent, including styles.
+    const parts: string[] = [];
+    const walker = el.ownerDocument.createTreeWalker(
+      el,
+      NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+      {
+        acceptNode(node) {
+          if (node.nodeType === Node.TEXT_NODE) return NodeFilter.FILTER_ACCEPT;
+          return (node as Element).matches(
+            "style,script,template,noscript,[aria-hidden=true],[hidden]",
+          )
+            ? NodeFilter.FILTER_REJECT
+            : NodeFilter.FILTER_SKIP;
+        },
+      },
+    );
+    while (walker.nextNode()) parts.push(walker.currentNode.textContent || "");
+    return parts.join("").trim();
+  }
   const selector = (el: Element, root: Document | ShadowRoot) => {
     if (el.id && root.querySelectorAll("#" + CSS.escape(el.id)).length === 1)
       return "#" + CSS.escape(el.id);
@@ -75,7 +96,7 @@ export function scan(scope?: string) {
         tag;
       const labelled = (el.getAttribute("aria-labelledby") || "")
         .split(/\s+/)
-        .map((id) => root.getElementById(id)?.textContent || "")
+        .map((id) => labelText(root.getElementById(id)))
         .join(" ")
         .trim();
       const privateInput =
@@ -94,8 +115,11 @@ export function scan(scope?: string) {
       const name = (
         labelled ||
         el.getAttribute("aria-label") ||
-        input.labels?.[0]?.textContent ||
-        (!privateInput && el.textContent) ||
+        labelText(input.labels?.[0]) ||
+        (!privateInput &&
+          ["submit", "button", "reset"].includes(input.type) &&
+          input.value) ||
+        (!privateInput && labelText(el)) ||
         input.placeholder ||
         el.getAttribute("title") ||
         ""
