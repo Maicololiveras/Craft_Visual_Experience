@@ -21,10 +21,31 @@ return await tools.browser_run({
   name: "docs",
   steps: [
     { action: "navigate", url: "https://example.org" },
-    { action: "snapshot", scope: "main", maxTokens: 500 }
+    { action: "snapshot", maxTokens: 500 }
   ]
 });
 ```
+
+## Un navegador visible para cada agente
+
+Un TaskSpace es un espacio de trabajo con sus propias pestañas. Para ver a dos agentes trabajar en ventanas independientes, asigna un nombre distinto a cada tarea y abre ambos en modo temporal. Cada espacio inicia su propio Chromium con un directorio de perfil nuevo. Las pestañas de un mismo espacio comparten cookies y almacenamiento.
+
+| Para qué lo quieres | Opciones al abrir el espacio | Qué pasa al cerrarlo |
+| --- | --- | --- |
+| Ver una tarea en una sesión limpia | `mode: "ephemeral", headless: false` | Se cierra Chromium y se elimina su perfil temporal |
+| Conservar un inicio de sesión del agente entre tareas | `mode: "persistent", headless: false`, siempre con el mismo nombre | El perfil propio de Gentle Browser queda en disco |
+| Trabajar en un navegador que abriste expresamente con CDP | `mode: "attached", endpoint: "http://127.0.0.1:9222"` | Se cierran las pestañas administradas. El navegador externo sigue abierto |
+
+Por ejemplo, puedes darle estas instrucciones a dos agentes de Gentle Shell:
+
+- **Agente de documentación.** «Usa `craft_browser`. Crea el espacio `docs-api` con `mode: "ephemeral"` y `headless: false`. Abre la documentación que te indique, busca la sección y déjame verla».
+- **Agente de pruebas.** «Usa `craft_browser`. Crea el espacio `qa-web` con `mode: "ephemeral"` y `headless: false`. Abre la URL de pruebas y verifica el formulario».
+
+Para mantener tu navegación personal separada, usa uno de los dos perfiles administrados. En modo `attached` el agente comparte las sesiones iniciadas en el navegador al que lo conectaste. Si trabajas con un perfil persistente, inicia sesión dentro de la ventana de ese agente.
+
+Hoy el nombre identifica al espacio dentro de la instancia de la extensión. Omitirlo selecciona `default`. Las llamadas de una misma instancia que usan el mismo nombre comparten el espacio. La asignación y el control de acceso por identidad de agente son una mejora propuesta. Los localizadores aprendidos actualmente se comparten por origen.
+
+## Operaciones del navegador
 
 Para interactuar, usa el nombre accesible, la referencia de un snapshot previo, por ejemplo `@1`, o `loc=` seguido del localizador. Un nombre ambiguo falla inmediatamente. Los nombres aprendidos se verifican de nuevo contra el DOM. `steps` admite `navigate`, `wait`, `click`, `fill`, `press`, `evaluate`, `snapshot`, `capture`, `screenshot`, `markdown` y `pdf`. Los pasos anteriores a un error pueden haber tenido efecto.
 
@@ -57,16 +78,6 @@ Veinte repeticiones por runner con el navegador del sistema. Las latencias son m
 | macOS Intel, Chrome 151 | 131,83 ms | 132,70 / 119,40 ms | 0 / 794 / 1.462 MiB |
 
 Ambas plataformas redujeron el snapshot de 25.760 a 264 bytes al consultar el cambio del formulario. [Resultados y archivos JSON de los runners](https://github.com/Maicololiveras/Craft_Visual_Experience/actions/runs/46905368920)
-
-## Comparación de desarrollo en Linux
-
-| Prueba | Gentle Browser | Craft anterior | ego-lite | Steel Browser |
-| --- | ---: | ---: | --- | --- |
-| Carga local p50 / p95 | 38,07 / 51,56 ms | 56,15 / 72,09 ms con su patrón de proxy reproducido | Sin medición comparable | Sin medición comparable |
-| Snapshot completo → cambio acotado | 6.440 → 66 tokens estimados | Sin medición | Sin medición | Sin medición |
-| Integración verificada en el código | Un despachador de Gentle Shell y seis operaciones en codemode | Adaptador Playwright | Aplicación propia con ejecución por código. Distribuciones para Windows y macOS | API y CDP. Admite ejecución local con Node y Chrome, además de Docker |
-
-La comparación de velocidad cubre la fixture y las versiones documentadas. [Metodología y memoria](BENCHMARKS.md) · [ego-lite revisado](https://github.com/citrolabs/ego-lite/tree/56589ea8b98fd3b17a5d2316bfd8ff7b803d3293) · [Steel revisado](https://github.com/steel-dev/steel-browser/tree/e7e4a475550277e52bbe660f279584849e511271)
 
 ## Gentle Hub
 

@@ -1,31 +1,21 @@
-# Medición local
+# Rendimiento de Gentle Browser
 
-Linux x64, Node v24.22.3 y HeadlessChrome 131.0.6778.85. Se usó el mismo ejecutable en ambas ramas de carga, en un entorno de pruebas aislado. Veinte repeticiones después de un calentamiento por operación. Percentiles por rango más próximo. Cada navegación usa una URL nueva y se espera al documento cargado. La fixture local contiene 150 enlaces, formulario, iframe, Shadow DOM, CSS, JS y SVG. Los dos últimos incluyen 128 KiB de contenido cada uno. El brazo histórico reproduce route.fetch y route.fulfill con Playwright, siguiendo adapters/browser_session.mjs en c9af7e5.
+Cada prueba usa una página HTTP local con 150 enlaces, un formulario, un iframe, Shadow DOM, CSS y dos recursos de 128 KiB (JavaScript y SVG). Después de una ronda de calentamiento se ejecutan veinte repeticiones. La carga termina cuando el documento de la URL solicitada informa `readyState === "complete"`.
 
-| Operación | p50 (ms) | p95 (ms) |
-| --- | ---: | ---: |
-| Carga CDP con guardia activa | 38,07 | 51,56 |
-| Carga con proxy de assets del adaptador anterior | 56,15 | 72,09 |
-| Lote wait + fill + snapshot | 50,48 | 72,66 |
-| Mismos pasos en tres invocaciones | 64,13 | 78,07 |
+| Plataforma | Carga p50 / p95 (ms) | Lote p50 / p95 (ms) | Pasos separados p50 / p95 (ms) | Memoria de Chromium con 1 / 2 espacios (MiB) |
+| --- | ---: | ---: | ---: | ---: |
+| Windows x64, Chrome 158 | 69,13 / 79,49 | 40,58 / 44,88 | 61,35 / 103,83 | 632 / 1.187 |
+| macOS Intel, Chrome 151 | 131,83 / 154,84 | 132,70 / 265,06 | 119,40 / 170,45 | 794 / 1.462 |
+| macOS Apple Silicon, Chrome 158 | 86,31 / 239,23 | 48,00 / 59,92 | 61,33 / 78,38 | 904 / 1.753 |
 
-| Lectura | Bytes de JSON | Tokens estimados |
-| --- | ---: | ---: |
-| Snapshot completo | 25.760 | 6.440 |
-| Delta del formulario después de cambiar un campo, presupuesto de 128 | 264 | 66 |
+Cada fila corresponde a un runner y una versión de Chrome. El lote ejecuta esperar, escribir y obtener un snapshot. La variante separada también genera los snapshots intermedios de cada llamada. Las mediciones cubren la ejecución local y excluyen el tiempo del modelo. [Artefactos de Windows e Intel](https://github.com/Maicololiveras/Craft_Visual_Experience/actions/runs/46905368920) · [Artefacto de Apple Silicon](https://github.com/Maicololiveras/Craft_Visual_Experience/actions/runs/46908442544)
 
-La estimación divide los bytes UTF-8 entre cuatro y redondea hacia arriba. El presupuesto de nodos excluye el envoltorio de respuesta. El lote mide llamadas locales al core, incluyendo snapshots intermedios de las invocaciones separadas. Las cifras excluyen latencia y facturación de modelos.
+## Contexto y memoria
 
-| Espacios en uso | RSS Node (MiB) | Suma de RSS de procesos Chromium (MiB) |
-| --- | ---: | ---: |
-| Antes de abrir | 67 | 0 |
-| Uno | 76 | 465 |
-| Dos | 75 | 896 |
+El snapshot completo ocupó 25.760 bytes. Al consultar solo el formulario después de un cambio, el delta ocupó 264 bytes. Con la aproximación de cuatro bytes UTF-8 por token son 6.440 y 66 tokens. El tamaño medido incluye el JSON completo. El límite `maxTokens` de la herramienta se aplica a la lista de nodos.
 
-La suma de RSS cuenta páginas compartidas en cada proceso. Son muestras puntuales. El equipo de pruebas no representa una certificación de rendimiento en portátiles de 8 GB.
+Antes de abrir el primer espacio, el consumo de Chromium fue de 0 MiB. El benchmark suma los procesos descendientes del navegador mediante RSS en macOS y working set en Windows. La suma puede contar memoria compartida varias veces.
 
 ## Reproducir
 
-Ejecuta `npm ci`, `npm test` y `npm run benchmark` con un Chromium instalado. `ROUNDS` controla las repeticiones. Define `GENTLE_BROWSER_EXECUTABLE` para fijar el ejecutable y `BENCH_PLAYWRIGHT` con la ruta absoluta a una instalación externa de Playwright para reproducir el brazo histórico. El benchmark emite JSON y usa null para los comparadores omitidos. En Windows se suma el working set de cada proceso mediante Win32_Process. La CI guarda una medición por plataforma como artefacto JSON.
-
-Para comparar capturas con un servidor Steel local ya iniciado, configura `BENCH_STEEL_URL` con su URL. El runner comprueba que ambos brazos devuelvan PNG. La sesión de medición publicada no obtuvo resultados de ese brazo. El binario oficial de ego-lite para Linux no estaba disponible en la revisión contrastada.
+En Windows o macOS, instala las dependencias con `npm ci` y ejecuta `npm run benchmark`. El resultado se imprime en JSON. Usa `ROUNDS` para cambiar las repeticiones y `GENTLE_BROWSER_EXECUTABLE` para seleccionar el navegador. El workflow de validación publica el JSON por plataforma.
