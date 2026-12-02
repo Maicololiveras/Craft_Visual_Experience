@@ -31,6 +31,22 @@ export async function fixture() {
       return;
     }
     res.setHeader("Content-Type", "text/html;charset=utf-8");
+    if (path === "/login-start") {
+      res.end(
+        '<a href="/login" target="_blank" rel="opener">Iniciar sesión</a>',
+      );
+      return;
+    }
+    if (path === "/login") {
+      res.end(
+        '<form action="/signed-in"><input type="password" aria-label="Clave"><button>Entrar</button></form>',
+      );
+      return;
+    }
+    if (path.split("?")[0] === "/signed-in") {
+      res.end("<h1>Acceso confirmado</h1>");
+      return;
+    }
     if (path.split("?")[0] === "/frame") {
       res.end('<button id="frame">Frame button</button>');
       return;

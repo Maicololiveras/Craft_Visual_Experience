@@ -72,6 +72,8 @@ test("host sessions isolate tabs and enforce cancellation and human ownership", 
   await cmds.get("browser-resume").handler("default", ctx("b"));
   await assert.rejects(call("a", "snapshot"), /person|human/);
   await cmds.get("browser-resume").handler("default", ctx("a"));
+  await assert.rejects(call("a", "run", { steps: [] }), /fresh snapshot/);
+  await call("a", "snapshot");
   const controller = new AbortController();
   const batch = call(
     "a",
@@ -120,6 +122,24 @@ test("host sessions isolate tabs and enforce cancellation and human ownership", 
     ],
   });
   assert.ok(rows.some((r: any) => r?.opened && r.origin === host.url));
+  for (const phase of ["before", "after"]) {
+    const review = await tools
+      .get("craft_browser")
+      .execute(
+        "visual",
+        { action: "visualReview", phase, viewport: "mobile" },
+        undefined,
+        undefined,
+        ctx("a"),
+      );
+    if (phase === "before") {
+      assert.equal(review.content.length, 1);
+      continue;
+    }
+    const png = Buffer.from(review.content[1].data, "base64");
+    assert.equal(png.readUInt32BE(16), 780);
+    assert.equal(png.readUInt32BE(20), 844);
+  }
   const options: string[][] = [];
   await cmds.get("navegadores").handler("", {
     ...ctx("a"),

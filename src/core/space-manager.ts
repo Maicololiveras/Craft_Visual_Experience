@@ -52,13 +52,42 @@ export class TaskSpace {
   tabs() {
     return this.pages();
   }
-  handOff() {
+  needsSnapshot?: string;
+  private manualPage?: string;
+  private openers = new Map<string, string>();
+  async returnedPage(id: string) {
+    const opener = this.openers.get(id);
+    if (!opener) return this.page(id);
+    const { targetInfos } = await this.runtime.client.send("Target.getTargets");
+    if (
+      targetInfos.some((target: { targetId: string }) => target.targetId === id)
+    )
+      return this.page(id);
+    return this.page(opener);
+  }
+  private draining = false;
+  get pausing() {
+    return this.draining;
+  }
+  get controlPage() {
+    return this.pending?.pageId ?? this.manualPage;
+  }
+  async handOff(pageId = this.pages()[0]) {
+    if (this.owner === "human") return this.owner;
+    this.manualPage = pageId;
+    this.draining = true;
     this.epoch++;
     this.owner = "human";
+    this.ownerChanged(this.owner);
+    await Promise.allSettled([...this.tails.values(), ...this.activeReads]);
+    this.draining = false;
     this.ownerChanged(this.owner);
     return this.owner;
   }
   takeOver() {
+    if (this.draining || this.owner !== "human") return this.owner;
+    this.needsSnapshot = this.controlPage;
+    this.manualPage = undefined;
     this.epoch++;
     this.owner = "agent";
     const notify = this.onResume;
@@ -81,8 +110,7 @@ export class TaskSpace {
     if (this.pending) return this.pending;
     this.pending = request;
     this.onResume = resumed;
-    this.handOff();
-    await Promise.allSettled([...this.tails.values(), ...this.activeReads]);
+    await this.handOff(page.id);
     if (this.pending === request) {
       await page.send("Page.bringToFront").catch(() => {});
       if (this.pending === request) ready();
@@ -112,6 +140,28 @@ export class TaskSpace {
       url: "about:blank",
       background: this.visible,
     });
+    return this.attach(targetId, epoch);
+  }
+  async adoptPopup(targetId: string, openerId: string) {
+    this.page(openerId);
+    const { targetInfo } = await this.runtime.client.send(
+      "Target.getTargetInfo",
+      { targetId },
+    );
+    if (
+      this.owner !== "agent" ||
+      targetInfo.openerId !== openerId ||
+      targetInfo.type !== "page" ||
+      !this.policy.permits(targetInfo.url)
+    )
+      throw new Error("Popup is no longer available within this space");
+    if (this.handles.has(targetId)) return this.page(targetId);
+    const page = await this.attach(targetId, this.epoch, true);
+    this.openers.set(targetId, openerId);
+    return page;
+  }
+  private async attach(targetId: string, epoch: number, popup = false) {
+    const { client } = this.runtime;
     try {
       const { sessionId } = await client.send("Target.attachToTarget", {
         targetId,
@@ -126,11 +176,17 @@ export class TaskSpace {
       );
       try {
         await page.initialize();
+        if (popup) {
+          const { frameTree } = await page.send("Page.getFrameTree");
+          if (!this.policy.permits(frameTree.frame.url))
+            throw new Error("Popup left allowed origins");
+          page.origin = new URL(frameTree.frame.url).origin;
+        }
         if (this.visible)
           await page.enableHandoff((owner) => {
-            if (this.pending && this.pending.pageId !== page.id) return;
+            if (this.controlPage && this.controlPage !== page.id) return;
             if (owner === "agent") this.takeOver();
-            else this.handOff();
+            else void this.handOff(page.id);
           });
       } catch (e) {
         await page.close();
@@ -175,7 +231,7 @@ export class TaskSpace {
   async close() {
     this.pending = undefined;
     this.onResume = undefined;
-    this.handOff();
+    await this.handOff();
     await Promise.allSettled([...this.handles.values()].map((p) => p.close()));
     await this.runtime.close();
     this.handles.clear();
@@ -192,13 +248,15 @@ export class Spaces {
         ? [
             {
               name,
-              state: space.pending
-                ? "Necesita tu ayuda"
-                : space.owner === "human"
-                  ? "Bajo tu control"
-                  : entry.users
-                    ? "Trabajando"
-                    : "Disponible",
+              state: space.pausing
+                ? "Pausando"
+                : space.pending
+                  ? "Necesita tu ayuda"
+                  : space.owner === "human"
+                    ? "Bajo tu control"
+                    : entry.users
+                      ? "Trabajando"
+                      : "Disponible",
               site: space.page().origin || "Sin sitio",
             },
           ]

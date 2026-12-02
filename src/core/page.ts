@@ -238,7 +238,8 @@ export class Page {
     });
     await this.send("Page.addScriptToEvaluateOnNewDocument", {
       worldName: world,
-      source: `if(window===top)document.addEventListener('DOMContentLoaded',()=>{
+      runImmediately: true,
+      source: `if(window===top){const install=()=>{
       const host=document.createElement('aside');host.style.cssText='position:fixed;bottom:8px;right:8px;z-index:2147483647';
       const root=host.attachShadow({mode:'closed'});
       for(const [owner,label] of [['human','Tomar control'],['agent','Devolver al agente']]){
@@ -246,7 +247,7 @@ export class Page {
         btn.onclick=e=>{if(e.isTrusted)globalThis.__craftHuman(owner)};root.append(btn);
       }
       document.body?.append(host);
-    },{once:true});`,
+    };if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install()}`,
     });
   }
   async close() {

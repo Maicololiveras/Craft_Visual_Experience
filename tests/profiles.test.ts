@@ -93,6 +93,74 @@ test("attached spaces close only their own tabs and persistent sessions retain s
       "gentle-browser-needs-human",
       "gentle-browser-resumed",
     ]);
+    for (let round = 1; round <= 3; round++) {
+      await t.test("popup login handoff round " + round, async () => {
+        const result = async (action: string, args = {}) =>
+          JSON.parse((await invoke(action, args)).content[0].text);
+        const opened = await result("run", {
+          compact: true,
+          steps: [
+            { action: "navigate", url: host.url + "/login-start" },
+            { action: "click", target: "Iniciar sesión" },
+            { action: "waitForNewTab" },
+          ],
+        });
+        const { pageId } = opened.find((item: any) => item.opened);
+        assert.ok(pageId);
+        assert.deepEqual(opened.at(-1), { completed: 3 });
+        await invoke("requestHuman", { pageId, reason: "login" });
+        assert.equal((await result("space")).controlPage, pageId);
+        await assert.rejects(invoke("snapshot", { pageId }), /person/);
+        // Independent driver stands in for the person in CI.
+        const { sessionId } = await page.client.send("Target.attachToTarget", {
+          targetId: pageId,
+          flatten: true,
+        });
+        await page.client.send(
+          "Runtime.evaluate",
+          {
+            expression:
+              "document.querySelector('input').value='fixture-secret';document.querySelector('form').requestSubmit()",
+          },
+          sessionId,
+        );
+        await page.client.send("Target.detachFromTarget", { sessionId });
+        await commands.get("browser-resume").handler("auth", ctx);
+        await assert.rejects(
+          invoke("run", { pageId, steps: [] }),
+          /fresh snapshot/,
+        );
+        const limit = Date.now() + 5000;
+        while (
+          !JSON.stringify(await result("snapshot", { pageId })).includes(
+            "Acceso confirmado",
+          )
+        ) {
+          assert.ok(Date.now() < limit, "Expected signed-in heading");
+          await delay(20);
+        }
+        await assert.rejects(
+          invoke("run", {
+            pageId,
+            steps: [
+              { action: "waitForHeading", target: "Acceso confirmado" },
+              {
+                action: "evaluate",
+                expression:
+                  "localStorage.setItem('saved','1');throw Error('fixture-secret')",
+              },
+              { action: "click", target: "unused" },
+            ],
+          }),
+        );
+        const ledger = await result("history");
+        assert.deepEqual(
+          ledger.at(-1).steps.map((s: any) => s.state),
+          ["completed", "failed-possible-effect", "pending"],
+        );
+        assert.ok(!JSON.stringify(ledger).includes("fixture-secret"));
+      });
+    }
   } finally {
     await events.get("session_shutdown")();
   }

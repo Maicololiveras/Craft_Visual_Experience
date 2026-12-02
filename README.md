@@ -45,6 +45,19 @@ Para mantener tu navegación personal separada, usa uno de los dos perfiles admi
 
 Gentle Browser usa la identidad de sesión de Pi para separar espacios, perfiles persistentes y localizadores aprendidos. Dos agentes con sesiones distintas pueden usar el mismo nombre, incluso `default`. Para recuperar un perfil persistente, reabre la misma sesión y el mismo espacio. Los perfiles de versiones anteriores permanecen en disco; la primera apertura con el nuevo esquema crea un perfil de sesión limpio y puede requerir iniciar sesión de nuevo.
 
+Para ahorrar contexto, usa `compact: true` en `run` cuando ya sabes qué condición comprobar. El lote omite la lectura automática final del DOM y devuelve el número de pasos terminados junto con los resultados solicitados, incluido el identificador de popup. Una captura o un snapshot explícito siguen disponibles. La captura visual inicial devuelve solo las dimensiones; la comparación final muestra una imagen.
+
+### Retomar un login en otra pestaña
+
+1. Incluye el clic y `waitForNewTab` en el mismo lote. Usa el `pageId` devuelto para pedir `requestHuman` con motivo `login`.
+2. El espacio pasa por **Pausando** mientras termina la operación en vuelo. La persona completa el acceso en la pestaña indicada y devuelve el control.
+3. El agente pide `snapshot` de esa pestaña y comprueba el resultado antes de enviar otro lote. Si el popup ya se cerró, la lectura de retorno consulta la pestaña que lo abrió y devuelve su `pageId`.
+4. En **Historial** de `/navegadores` o con la acción `history` puedes consultar los últimos 16 lotes del espacio abierto. Cada paso conserva su índice, operación y estado. Un paso pendiente no llegó a iniciarse. Si aparece `failed-possible-effect`, comprueba el estado del sitio antes de repetirlo. Los argumentos, resultados y errores del sitio quedan fuera del historial.
+
+### Revisar un cambio visual en el chat
+
+Pide al agente una revisión visual en la misma pestaña. La acción `visualReview` con `phase: "before"` fija el tamaño y guarda el punto de partida en memoria. Después del cambio, `phase: "after"` devuelve una imagen PNG en Gentle Shell, con el antes a la izquierda y el después a la derecha. Usa el mismo `viewport`: `desktop` (1280 × 800) o `mobile` (390 × 844). Se ajusta la ventana gráfica para probar el diseño responsive. Esta acción muestra el contenido visible de la página en el chat.
+
 ### Panel de navegadores
 
 Escribe `/navegadores` en Gentle Shell o en una pestaña de agente de GPUI. El selector muestra el nombre del espacio, el origen del sitio y el estado. Incluye los espacios de otros procesos locales del usuario y los cierres recientes de la sesión actual. Desde la pestaña del agente propietario puedes seleccionar **Ver pestaña**, **Tomar control**, **Devolver al agente** o **Cerrar espacio**. El directorio local publica metadatos de estado; los campos de formularios, las capturas y los parámetros de URL quedan fuera.
@@ -62,7 +75,7 @@ return await tools.browser_run({name:"consulta",steps:[
 ]});
 ```
 
-También existen `waitForUrl` (URL exacta en la página actual) y `waitForNewTab` (detecta una pestaña con la página actual como opener que se haya abierto desde el inicio del lote y esté en un origen permitido). La detección devuelve el origen de la pestaña.
+También existen `waitForUrl` (URL exacta en la página actual) y `waitForNewTab` (detecta una pestaña con la página actual como opener que se haya abierto desde el inicio del lote y esté en un origen permitido). La detección devuelve el origen y un `pageId` que puedes usar en `requestHuman`, `snapshot` y `run`.
 
 ## Cuando el agente necesita tu ayuda
 

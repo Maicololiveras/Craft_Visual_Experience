@@ -147,6 +147,9 @@ export async function run(
   steps: Step[],
   ownerCheck: () => void,
   signal?: AbortSignal,
+  adoptPopup?: (targetId: string) => Promise<Page>,
+  onStep?: (index: number, state: "running" | "completed" | "failed") => void,
+  compact = false,
 ) {
   let completed = 0;
   const check = () => {
@@ -168,105 +171,119 @@ export async function run(
   const outputs: unknown[] = [];
   for (const s of steps) {
     check();
-    if (s.action === "navigate") {
-      if (!s.url || !page.policy.permits(s.url))
-        throw new Error("Navigation outside policy");
-      const result = await page.send("Page.navigate", { url: s.url });
-      if (result.errorText) throw new Error(result.errorText);
-      const until = Date.now() + 15000;
-      while (result.loaderId) {
-        check();
-        const { frameTree } = await page.send("Page.getFrameTree");
-        if (
-          frameTree.frame.loaderId === result.loaderId &&
-          (await page.evaluate("document.readyState !== 'loading'"))
-        )
-          break;
-        if (Date.now() > until) throw new Error("Navigation timeout");
-        await sleep(20);
-      }
-    } else if (
-      ["waitForUrl", "waitForNewTab", "waitForHeading"].includes(s.action)
-    ) {
-      const expected =
-        s.action === "waitForUrl" ? new URL(s.url || "").href : undefined;
-      if (s.action === "waitForHeading" && !s.target)
-        throw new Error("Expected heading text");
-      const deadline = Date.now() + (s.timeoutMs ?? 5000);
-      if (!Number.isFinite(deadline)) throw new Error("Invalid timeout");
-      while (true) {
-        check();
-        const { frameTree } = await page.send("Page.getFrameTree");
-        const current = frameTree.frame.url;
-        if (expected && current === expected) break;
-        if (
-          s.action === "waitForHeading" &&
-          (await page.rows()).some(
-            (row) => row.role === "heading" && row.name === s.target,
-          )
-        )
-          break;
-        if (s.action === "waitForNewTab") {
-          const { targetInfos } = await page.client.send("Target.getTargets");
-          const popup = targetInfos.find(
-            (t: {
-              type: string;
-              openerId: string;
-              url: string;
-              targetId: string;
-            }) =>
-              t.type === "page" &&
-              t.openerId === page.id &&
-              !previousTabs.has(t.targetId) &&
-              page.policy.permits(t.url),
-          );
-          if (popup) {
-            previousTabs.add(popup.targetId);
-            outputs.push({ opened: true, origin: new URL(popup.url).origin });
-            break;
-          }
-        }
-        if (Date.now() >= deadline)
-          throw new Error(
-            s.action + " timed out on " + new URL(current).origin,
-          );
-        await sleep(50);
-      }
-    } else if (["click", "fill", "press", "wait"].includes(s.action)) {
-      const site = await page.evaluate("location.href");
-      const until = Date.now() + (s.timeoutMs ?? 3000);
-      if (!Number.isFinite(until)) throw new Error("Invalid timeout");
-      while (true) {
-        check();
-        try {
-          await element(page, s, check, site);
-          break;
-        } catch (e) {
+    onStep?.(completed, "running");
+    try {
+      if (s.action === "navigate") {
+        if (!s.url || !page.policy.permits(s.url))
+          throw new Error("Navigation outside policy");
+        const result = await page.send("Page.navigate", { url: s.url });
+        if (result.errorText) throw new Error(result.errorText);
+        const until = Date.now() + 15000;
+        while (result.loaderId) {
+          check();
+          const { frameTree } = await page.send("Page.getFrameTree");
           if (
-            !(e instanceof ElementResolutionError) ||
-            e.kind === "permanent" ||
-            Date.now() >= until
+            frameTree.frame.loaderId === result.loaderId &&
+            (await page.evaluate("document.readyState !== 'loading'"))
           )
-            throw e;
+            break;
+          if (Date.now() > until) throw new Error("Navigation timeout");
+          await sleep(20);
+        }
+      } else if (
+        ["waitForUrl", "waitForNewTab", "waitForHeading"].includes(s.action)
+      ) {
+        const expected =
+          s.action === "waitForUrl" ? new URL(s.url || "").href : undefined;
+        if (s.action === "waitForHeading" && !s.target)
+          throw new Error("Expected heading text");
+        const deadline = Date.now() + (s.timeoutMs ?? 5000);
+        if (!Number.isFinite(deadline)) throw new Error("Invalid timeout");
+        while (true) {
+          check();
+          if (expected) {
+            const { frameTree } = await page.send("Page.getFrameTree");
+            if (frameTree.frame.url === expected) break;
+          }
+          if (
+            s.action === "waitForHeading" &&
+            (await page.rows()).some(
+              (row) => row.role === "heading" && row.name === s.target,
+            )
+          )
+            break;
+          if (s.action === "waitForNewTab") {
+            const { targetInfos } = await page.client.send("Target.getTargets");
+            const popup = targetInfos.find(
+              (t: {
+                type: string;
+                openerId: string;
+                url: string;
+                targetId: string;
+              }) =>
+                t.type === "page" &&
+                t.openerId === page.id &&
+                !previousTabs.has(t.targetId) &&
+                page.policy.permits(t.url),
+            );
+            if (popup) {
+              previousTabs.add(popup.targetId);
+              const adopted = await adoptPopup?.(popup.targetId);
+              outputs.push({
+                opened: true,
+                origin: adopted?.origin ?? new URL(popup.url).origin,
+                pageId: adopted?.id,
+              });
+              break;
+            }
+          }
+          if (Date.now() >= deadline)
+            throw new Error(
+              s.action + " timed out on " + (page.origin ?? "current page"),
+            );
           await sleep(50);
         }
-      }
-    } else if (s.action === "snapshot") outputs.push(await page.snapshot(s));
-    else if (s.action === "evaluate")
-      outputs.push(await page.evaluate(s.expression || "undefined"));
-    else if (["markdown", "screenshot", "capture", "pdf"].includes(s.action))
-      outputs.push(
-        await quick(
-          page,
-          s.action === "capture" ? "screenshot" : s.action,
-          s.maxTokens,
-        ),
-      );
-    else throw new Error("Unknown batch action: " + s.action);
+      } else if (["click", "fill", "press", "wait"].includes(s.action)) {
+        const site = await page.evaluate("location.href");
+        const until = Date.now() + (s.timeoutMs ?? 3000);
+        if (!Number.isFinite(until)) throw new Error("Invalid timeout");
+        while (true) {
+          check();
+          try {
+            await element(page, s, check, site);
+            break;
+          } catch (e) {
+            if (
+              !(e instanceof ElementResolutionError) ||
+              e.kind === "permanent" ||
+              Date.now() >= until
+            )
+              throw e;
+            await sleep(50);
+          }
+        }
+      } else if (s.action === "snapshot") outputs.push(await page.snapshot(s));
+      else if (s.action === "evaluate")
+        outputs.push(await page.evaluate(s.expression || "undefined"));
+      else if (["markdown", "screenshot", "capture", "pdf"].includes(s.action))
+        outputs.push(
+          await quick(
+            page,
+            s.action === "capture" ? "screenshot" : s.action,
+            s.maxTokens,
+          ),
+        );
+      else throw new Error("Unknown batch action: " + s.action);
+    } catch (error) {
+      onStep?.(completed, "failed");
+      throw error;
+    }
+    onStep?.(completed, "completed");
     completed++;
   }
   check();
-  if (steps.at(-1)?.action !== "snapshot")
+  if (compact) outputs.push({ completed });
+  else if (steps.at(-1)?.action !== "snapshot")
     outputs.push(await page.snapshot({ diff: true }));
   check();
   return outputs;
