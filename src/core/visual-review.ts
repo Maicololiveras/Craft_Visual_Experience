@@ -25,9 +25,8 @@ export async function visualReview(
     mobile: false,
   });
   check();
-  await page.evaluate(
-    "new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))",
-  );
+  // Background tabs can suspend animation frames indefinitely.
+  await page.send("Page.getLayoutMetrics");
   const { data } = await page.send("Page.captureScreenshot", { format: "png" });
   check();
   if (phase === "before") {
