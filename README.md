@@ -1,4 +1,4 @@
-# Gentle Browser
+# ![Gentle Browser. La extensión de Gentle Shell para que tu agente use el navegador.](assets/gentle-browser.png)
 
 Extensión de Gentle Shell para trabajar con un Chromium local desde el agente. El navegador arranca al abrir el primer espacio. Un lote puede navegar, esperar, escribir, pulsar y devolver un único cambio de estado. La extensión se distribuye bajo MIT y su ejecución usa exclusivamente APIs de Node y CDP.
 
