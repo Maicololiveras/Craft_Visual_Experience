@@ -113,6 +113,7 @@ async function element(
           .join(",") +
         ")",
       frame,
+      step.action === "click",
     ))
   )
     throw new ElementResolutionError("transient", "DOM changed");

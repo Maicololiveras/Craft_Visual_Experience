@@ -136,12 +136,14 @@ export class Page {
   async evaluate(
     expression: string,
     frame?: { session: string; context: number },
+    userGesture = false,
   ) {
     const result = await this.send(
       "Runtime.evaluate",
       {
         expression,
         contextId: frame?.context,
+        userGesture,
         awaitPromise: true,
         returnByValue: true,
       },

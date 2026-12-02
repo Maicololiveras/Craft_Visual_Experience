@@ -111,7 +111,11 @@ test("host sessions isolate tabs and enforce cancellation and human ownership", 
         expression: "document.body.innerHTML = '<h1>Medellín</h1>'; void 0",
       },
       { action: "waitForHeading", target: "Medellín" },
-      { action: "evaluate", expression: "window.open('/frame'); void 0" },
+      {
+        action: "evaluate",
+        expression: `document.body.innerHTML = '<a href="/frame" rel="opener" target="_blank">Abrir detalle</a>'; void 0`,
+      },
+      { action: "click", target: "Abrir detalle" },
       { action: "waitForNewTab" },
     ],
   });
