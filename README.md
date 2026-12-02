@@ -47,7 +47,18 @@ El despachador `browser` admite las mismas operaciones con `action` sin prefijo.
 - **allowOrigins** acepta orígenes HTTP(S) exactos. Se inspeccionan las cabeceras de las navegaciones Document. CSS, imágenes, fuentes y scripts se transfieren en Chromium. Las páginas reciben restricciones de conexiones y workers, que pueden afectar aplicaciones con workers o APIs en otros orígenes. El alcance es la pestaña administrada. La extensión admite JavaScript de confianza mediante evaluate.
 - Los learnings se guardan por origen en `$XDG_DATA_HOME/gentle-browser/learnings`, con respaldo en `~/.local/share`, o en `%LOCALAPPDATA%\gentle-browser\learnings` en Windows. Se guardan el nombre, rol y localizador después de verificar el elemento. Los valores de los formularios quedan fuera del registro.
 
-## Resultados de desarrollo en Linux
+## Mediciones en Windows y macOS
+
+Veinte repeticiones por runner con el navegador del sistema. Las latencias son medianas en milisegundos. El lote fue más rápido en Windows y más lento en el Mac Intel de esta corrida.
+
+| Plataforma | Carga local | Lote / pasos separados | Chromium en reposo / un espacio / dos espacios |
+| --- | ---: | ---: | ---: |
+| Windows x64, Chrome 158 | 69,13 ms | 40,58 / 61,35 ms | 0 / 632 / 1.187 MiB |
+| macOS Intel, Chrome 151 | 131,83 ms | 132,70 / 119,40 ms | 0 / 794 / 1.462 MiB |
+
+Ambas plataformas redujeron el snapshot de 25.760 a 264 bytes al consultar el cambio del formulario. [Resultados y archivos JSON de los runners](https://github.com/Maicololiveras/Craft_Visual_Experience/actions/runs/46905368920)
+
+## Comparación de desarrollo en Linux
 
 | Prueba | Gentle Browser | Craft anterior | ego-lite | Steel Browser |
 | --- | ---: | ---: | --- | --- |
