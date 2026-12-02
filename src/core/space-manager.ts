@@ -43,7 +43,7 @@ export class TaskSpace {
     const { client } = this.runtime;
     const { targetId } = await client.send("Target.createTarget", {
       url: "about:blank",
-      background: true,
+      background: this.visible,
     });
     try {
       const { sessionId } = await client.send("Target.attachToTarget", {

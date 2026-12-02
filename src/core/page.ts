@@ -48,6 +48,8 @@ export class Page {
       () => this.client.off("Target.attachedToTarget", attached),
       () => this.client.off("Target.detachedFromTarget", detached),
     );
+    await this.send("Runtime.runIfWaitingForDebugger");
+    await this.send("Page.setWebLifecycleState",{state:"active"});
     await this.configure(this.session);
     return this;
   }
