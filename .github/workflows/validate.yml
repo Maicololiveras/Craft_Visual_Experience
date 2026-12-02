@@ -18,22 +18,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - uses: browser-actions/setup-chrome@v2
-        id: chrome
-        with:
-          chrome-version: stable
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
         env:
           GENTLE_BROWSER_TRACE: '1'
-          GENTLE_BROWSER_EXECUTABLE: ${{ steps.chrome.outputs.chrome-path }}
       - run: npm pack --dry-run
       - name: Measure browser on runner
         shell: bash
         run: node --experimental-strip-types scripts/benchmark.ts > benchmark.json
-        env:
-          GENTLE_BROWSER_EXECUTABLE: ${{ steps.chrome.outputs.chrome-path }}
       - uses: actions/upload-artifact@v4
         with:
           name: benchmark-${{ matrix.os }}

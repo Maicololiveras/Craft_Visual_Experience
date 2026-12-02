@@ -94,6 +94,7 @@ export async function launch(name: string, options: Options) {
       "--disable-background-networking",
       "--disable-component-update",
       "--enable-automation",
+      ...(process.env.GENTLE_BROWSER_TRACE ? ["--enable-logging=stderr"] : []),
       "--disable-default-apps",
       "--disable-sync",
       ...(process.platform==="darwin" && !persistent ? ["--use-mock-keychain"] : []),
@@ -106,6 +107,7 @@ export async function launch(name: string, options: Options) {
     ],
     { stdio: ["ignore", "ignore", "pipe"] },
   );
+  if(process.env.GENTLE_BROWSER_TRACE)child.stderr.on("data",(chunk:Buffer)=>process.stderr.write(chunk));
   let client: CDP | undefined;
   const exited = once(child, "exit").catch(() => {});
   let closing: Promise<void> | undefined;
