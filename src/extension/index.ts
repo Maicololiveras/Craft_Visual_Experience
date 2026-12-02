@@ -72,8 +72,8 @@ export function browserExtension(pi: {
     diff: { type: "boolean" },
     maxTokens: { type: "integer", minimum: 1 },
   };
-  for (const op of ["browser", ...ops.map((x) => "browser_" + x)]) {
-    const direct = op === "browser";
+  for (const op of ["craft_browser", ...ops.map((x) => "browser_" + x)]) {
+    const direct = op === "craft_browser";
     pi.registerTool({
       name: op,
       label: op,

@@ -10,7 +10,7 @@ Plataformas de distribución: Windows x64 y macOS (Intel y Apple Silicon). Neces
 gentle-shell install git:github.com/Maicololiveras/Craft_Visual_Experience
 ```
 
-Reinicia la sesión. La herramienta visible se llama `browser`. Prueba `{ "action": "status" }` para consultar los espacios sin abrir Chromium. En codemode puedes invocar directamente las operaciones del ejemplo.
+Reinicia la sesión. La herramienta visible se llama `craft_browser` y puede convivir con la herramienta `browser` integrada en GPUI. Prueba `{ "action": "status" }` para consultar los espacios sin abrir Chromium. En codemode puedes invocar directamente las operaciones del ejemplo.
 
 ```js
 await tools.browser_space({
@@ -37,7 +37,7 @@ Para interactuar, usa el nombre accesible, la referencia de un snapshot previo, 
 | browser_handoff | name, owner | Control humano o del agente. Invalida mutaciones pendientes |
 | browser_learnings | name, pageId | Localizadores aprendidos para el origen actual |
 
-El despachador `browser` admite las mismas operaciones con `action` sin prefijo. También acepta `newPage`, `status` y `close`. En páginas visibles, los botones «Tomar control» y «Devolver al agente» permiten el relevo. Los artefactos de captura quedan en un directorio temporal para que el usuario pueda abrirlos después de cerrar la sesión.
+El despachador `craft_browser` admite las mismas operaciones con `action` sin prefijo. También acepta `newPage`, `status` y `close`. En páginas visibles, los botones «Tomar control» y «Devolver al agente» permiten el relevo. Los artefactos de captura quedan en un directorio temporal para que el usuario pueda abrirlos después de cerrar la sesión.
 
 ## Perfiles y red
 

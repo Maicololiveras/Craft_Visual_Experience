@@ -6,14 +6,19 @@ import extension from "../src/extension/index.ts";
 test("loadout has one visible tool, registration and status are lazy", async () => {
   const tools: any[] = [],
     events = new Map();
+  const registered = new Set(["browser"]); // Built-in GPUI tool.
   extension({
-    registerTool: (t) => tools.push(t),
+    registerTool: (t) => {
+      assert.ok(!registered.has(t.name), "Duplicate tool: " + t.name);
+      registered.add(t.name);
+      tools.push(t);
+    },
     on: (e, f) => events.set(e, f),
   });
   const loadout = { declared: [{ name: "codemode" }, ...tools] };
   assert.deepEqual(
     tools.filter((t) => !t.prepareLoadout(loadout)).map((t) => t.name),
-    ["browser"],
+    ["craft_browser"],
   );
   const { content } = await tools[0].execute("id", { action: "status" });
   assert.deepEqual(JSON.parse(content[0].text), { spaces: [] });
