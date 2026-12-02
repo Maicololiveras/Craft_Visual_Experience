@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Page } from "./page.ts";
 import { ElementResolutionError, type Row } from "./snapshot.ts";
-import { Learnings } from "./learnings.ts";
+
 import { quick } from "./quick.ts";
 export type Step = {
   action: string;
@@ -15,7 +15,7 @@ export type Step = {
   diff?: boolean;
   maxTokens?: number;
 };
-const learnings = new Learnings();
+
 function interact(path: string[], action: string, value: string) {
   let root: Document | ShadowRoot = document;
   let el: HTMLElement | null = null;
@@ -74,7 +74,7 @@ async function element(
       throw new ElementResolutionError("permanent", "Invalid locator");
     }
   }
-  const learned = (await learnings.entries(site)).get(key);
+  const learned = (await page.learnings.entries(site)).get(key);
   loc ??= learned?.loc;
   const rows = await page.rows();
   let row = rows.find(
@@ -96,7 +96,7 @@ async function element(
     row = candidates[0];
   }
   if (!row) {
-    if (learned) await learnings.record(site, key, null);
+    if (learned) await page.learnings.record(site, key, null);
     throw new ElementResolutionError("transient", "Target unavailable: " + key);
   }
   const [frameKey, ...path] = JSON.parse(row.loc);
@@ -119,7 +119,10 @@ async function element(
   if (step.action === "press") {
     const key = step.key;
     if (!key) throw new Error("Expected key");
-    const keyboard = key === "Enter" ? { key, code: "Enter", windowsVirtualKeyCode: 13 } : { key };
+    const keyboard =
+      key === "Enter"
+        ? { key, code: "Enter", windowsVirtualKeyCode: 13 }
+        : { key };
     check();
     await page.send(
       "Input.dispatchKeyEvent",
@@ -136,9 +139,31 @@ async function element(
       frame.session,
     );
   }
-  if (!ref && !explicit) await learnings.record(site, key, row);
+  if (!ref && !explicit) await page.learnings.record(site, key, row);
 }
-export async function run(page: Page, steps: Step[], check: () => void) {
+export async function run(
+  page: Page,
+  steps: Step[],
+  ownerCheck: () => void,
+  signal?: AbortSignal,
+) {
+  let completed = 0;
+  const check = () => {
+    if (signal?.aborted)
+      throw new Error(
+        "Browser batch cancelled. Completed steps: " +
+          completed +
+          " of " +
+          steps.length,
+      );
+    ownerCheck();
+  };
+  check();
+  const previousTabs = new Set<string>();
+  if (steps.some((step) => step.action === "waitForNewTab")) {
+    const { targetInfos } = await page.client.send("Target.getTargets");
+    for (const target of targetInfos) previousTabs.add(target.targetId);
+  }
   const outputs: unknown[] = [];
   for (const s of steps) {
     check();
@@ -158,6 +183,53 @@ export async function run(page: Page, steps: Step[], check: () => void) {
           break;
         if (Date.now() > until) throw new Error("Navigation timeout");
         await sleep(20);
+      }
+    } else if (
+      ["waitForUrl", "waitForNewTab", "waitForHeading"].includes(s.action)
+    ) {
+      const expected =
+        s.action === "waitForUrl" ? new URL(s.url || "").href : undefined;
+      if (s.action === "waitForHeading" && !s.target)
+        throw new Error("Expected heading text");
+      const deadline = Date.now() + (s.timeoutMs ?? 5000);
+      if (!Number.isFinite(deadline)) throw new Error("Invalid timeout");
+      while (true) {
+        check();
+        const { frameTree } = await page.send("Page.getFrameTree");
+        const current = frameTree.frame.url;
+        if (expected && current === expected) break;
+        if (
+          s.action === "waitForHeading" &&
+          (await page.rows()).some(
+            (row) => row.role === "heading" && row.name === s.target,
+          )
+        )
+          break;
+        if (s.action === "waitForNewTab") {
+          const { targetInfos } = await page.client.send("Target.getTargets");
+          const popup = targetInfos.find(
+            (t: {
+              type: string;
+              openerId: string;
+              url: string;
+              targetId: string;
+            }) =>
+              t.type === "page" &&
+              t.openerId === page.id &&
+              !previousTabs.has(t.targetId) &&
+              page.policy.permits(t.url),
+          );
+          if (popup) {
+            previousTabs.add(popup.targetId);
+            outputs.push({ opened: true, origin: new URL(popup.url).origin });
+            break;
+          }
+        }
+        if (Date.now() >= deadline)
+          throw new Error(
+            s.action + " timed out on " + new URL(current).origin,
+          );
+        await sleep(50);
       }
     } else if (["click", "fill", "press", "wait"].includes(s.action)) {
       const site = await page.evaluate("location.href");
@@ -190,13 +262,16 @@ export async function run(page: Page, steps: Step[], check: () => void) {
         ),
       );
     else throw new Error("Unknown batch action: " + s.action);
+    completed++;
   }
+  check();
   if (steps.at(-1)?.action !== "snapshot")
     outputs.push(await page.snapshot({ diff: true }));
+  check();
   return outputs;
 }
 export async function listLearnings(page: Page) {
   return Object.fromEntries(
-    await learnings.entries(await page.evaluate("location.href")),
+    await page.learnings.entries(await page.evaluate("location.href")),
   );
 }

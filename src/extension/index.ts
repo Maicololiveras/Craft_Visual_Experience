@@ -6,6 +6,8 @@ import {
 } from "../core/space-manager.ts";
 import { type Options } from "../core/launcher.ts";
 import { run, listLearnings, type Step } from "../core/actions.ts";
+import { BrowserDirectory } from "./directory.ts";
+import { randomUUID } from "node:crypto";
 import { quick } from "../core/quick.ts";
 type Request = {
   action: string;
@@ -20,13 +22,21 @@ type Request = {
   diff?: boolean;
   maxTokens?: number;
 };
-type UI = { notify(message: string, level: "warning" | "info"): void };
+type UI = {
+  select?(
+    title: string,
+    choices: string[],
+    options?: { signal?: AbortSignal },
+  ): Promise<string | undefined>;
+  notify(message: string, level: "warning" | "info"): void;
+};
+type Context = { ui: UI; sessionManager?: { getSessionId(): string } };
 export function browserExtension(pi: {
   registerCommand?: (
     name: string,
     command: {
       description: string;
-      handler: (args: string, ctx: { ui: UI }) => Promise<void>;
+      handler: (args: string, ctx: Context) => Promise<void>;
     },
   ) => void;
   sendMessage?: (
@@ -36,30 +46,155 @@ export function browserExtension(pi: {
   registerTool: (tool: any) => void;
   on: (event: string, fn: () => Promise<void>) => void;
 }) {
-  const spaces = new Spaces();
+  const localIdentity = randomUUID();
+  const sessions = new Map<string, Spaces>();
+  const directory = new BrowserDirectory();
+  function publish() {
+    try {
+      directory.publish(
+        [...sessions].flatMap(([session, spaces]) =>
+          spaces.summaries().map((row) => ({ ...row, session })),
+        ),
+      );
+    } catch {
+      /* Directory availability must not interrupt an active browser. */
+    }
+  }
+  function owned(ctx?: Context) {
+    const identity = ctx?.sessionManager?.getSessionId() || localIdentity;
+    let spaces = sessions.get(identity);
+    if (!spaces) {
+      spaces = new Spaces(identity, publish);
+      sessions.set(identity, spaces);
+    }
+    return spaces;
+  }
+  pi.registerCommand?.("navegadores", {
+    description: "Ver y controlar los navegadores de esta sesión",
+    async handler(_args, ctx) {
+      const spaces = owned(ctx);
+      const rows = await Promise.all(
+        spaces.names().map(async (name) => {
+          const space = await spaces.existing(name);
+          if (!space) return;
+          const state = space.pending
+            ? "Necesita tu ayuda"
+            : space.owner === "human"
+              ? "Bajo tu control"
+              : space.busy
+                ? "Trabajando"
+                : "Disponible";
+          return {
+            name,
+            space,
+            label:
+              name +
+              " · " +
+              state +
+              " · " +
+              (space.page().origin || "Sin sitio"),
+          };
+        }),
+      );
+      const entries = rows.filter((row) => row !== undefined);
+      const remote = [
+        ...directory.peers(),
+        ...[...sessions]
+          .filter(([, s]) => s !== spaces)
+          .flatMap(([session, s]) =>
+            s.summaries().map((row) => ({ ...row, session })),
+          ),
+      ];
+      const remoteLabels = remote.map(
+        (r) =>
+          r.name +
+          " · " +
+          r.state +
+          " · " +
+          r.site +
+          " · sesión " +
+          r.session.slice(0, 8),
+      );
+      const finishedLabels = [...spaces.finished].map(
+        (name) => name + " · Finalizado",
+      );
+      if (
+        (!entries.length && !remoteLabels.length && !finishedLabels.length) ||
+        !ctx.ui.select
+      ) {
+        ctx.ui.notify(
+          [
+            ...entries.map((r) => r.label),
+            ...remoteLabels,
+            ...finishedLabels,
+          ].join("\n") || "No hay navegadores abiertos.",
+          "info",
+        );
+        return;
+      }
+      const label = await ctx.ui.select("Navegadores", [
+        ...entries.map((r) => r.label),
+        ...remoteLabels,
+        ...finishedLabels,
+      ]);
+      if (label && finishedLabels.includes(label)) return;
+      const row = entries.find((r) => r.label === label);
+      if (!row) {
+        if (label)
+          ctx.ui.notify(
+            "Para intervenir, abre la pestaña de ese agente y ejecuta /navegadores.",
+            "info",
+          );
+        return;
+      }
+      const action = await ctx.ui.select(row.name, [
+        "Ver pestaña",
+        row.space.owner === "agent" ? "Tomar control" : "Devolver al agente",
+        "Cerrar espacio",
+      ]);
+      if ((await spaces.existing(row.name)) !== row.space) return;
+      if (action === "Ver pestaña")
+        await row.space
+          .page(row.space.pending?.pageId)
+          .send("Page.bringToFront");
+      if (action === "Tomar control") row.space.handOff();
+      if (action === "Devolver al agente") row.space.takeOver();
+      if (action === "Cerrar espacio") await spaces.close(row.name);
+    },
+  });
   const ops = ["space", "run", "snapshot", "quick", "handoff", "learnings"];
   pi.registerCommand?.("browser-resume", {
     description:
       "Devolver al agente un espacio que ha pedido ayuda: /browser-resume nombre",
     async handler(args, ctx) {
-      const space = await spaces.existing(args.trim() || "default");
-      if (!space?.pending) {
+      const space = await owned(ctx).existing(args.trim() || "default");
+      if (space?.owner !== "human") {
         ctx.ui.notify("No hay una solicitud pendiente en ese espacio.", "info");
         return;
       }
       space.takeOver();
     },
   });
-  async function dispatch(r: Request, ui?: UI) {
+  async function dispatch(r: Request, ctx?: Context, signal?: AbortSignal) {
+    signal?.throwIfAborted();
+    const spaces = owned(ctx);
+    const ui = ctx?.ui;
     if (r.action === "status") return { spaces: spaces.names() };
     const name = r.name || "default";
     if (r.action === "close") {
-      if ((await spaces.existing(name))?.pending)
+      if ((await spaces.existing(name))?.owner === "human")
         throw new Error("Waiting for human assistance");
       await spaces.close(name);
       return { closed: name };
     }
     return spaces.use(name, r.options, async (space: TaskSpace) => {
+      signal?.throwIfAborted();
+      if (
+        space.owner === "human" &&
+        r.action !== "space" &&
+        !(space.pending && r.action === "requestHuman")
+      )
+        throw new Error("Only the person can return control");
       switch (r.action) {
         case "space":
           return {
@@ -76,6 +211,7 @@ export function browserExtension(pi: {
             throw new Error("Expected login, verification or decision");
           const reason = r.reason;
           const page = space.page(r.pageId);
+          const dialog = new AbortController();
           const pending = await space.requestHuman(
             { reason, pageId: page.id },
             () => {
@@ -88,9 +224,23 @@ export function browserExtension(pi: {
                 },
                 { triggerTurn: false },
               );
-              ui?.notify(message, "warning");
+              if (ui?.select) {
+                void ui
+                  .select(message, ["Ver pestaña", "Seguir esperando"], {
+                    signal: dialog.signal,
+                  })
+                  .then(async (choice) => {
+                    if (
+                      choice === "Ver pestaña" &&
+                      space.pending?.pageId === page.id
+                    )
+                      await page.send("Page.bringToFront");
+                  })
+                  .catch(() => {});
+              } else ui?.notify(message, "warning");
             },
             () => {
+              dialog.abort();
               pi.sendMessage?.(
                 {
                   customType: "gentle-browser-resumed",
@@ -124,7 +274,7 @@ export function browserExtension(pi: {
         case "run": {
           if (!Array.isArray(r.steps)) throw new Error("Expected steps");
           const p = space.page(r.pageId);
-          return space.mutate(p.id, (check) => run(p, r.steps!, check));
+          return space.mutate(p.id, (check) => run(p, r.steps!, check, signal));
         }
         default:
           throw new Error("Unknown browser action");
@@ -164,11 +314,12 @@ export function browserExtension(pi: {
         params: Request,
         _signal?: AbortSignal,
         _update?: unknown,
-        ctx?: { ui: UI },
+        ctx?: Context,
       ) {
         const result = await dispatch(
           direct ? params : { ...params, action: op.slice(8) },
-          ctx?.ui,
+          ctx,
+          _signal,
         );
         return {
           content: [{ type: "text", text: JSON.stringify(result) }],
@@ -177,6 +328,11 @@ export function browserExtension(pi: {
       },
     });
   }
-  pi.on("session_shutdown", () => spaces.shutdown());
+  pi.on("session_shutdown", async () => {
+    await Promise.all(
+      [...sessions.values()].map((spaces) => spaces.shutdown()),
+    );
+    sessions.clear();
+  });
 }
 export default browserExtension;

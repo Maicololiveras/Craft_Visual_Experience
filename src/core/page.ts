@@ -1,3 +1,4 @@
+import { Learnings } from "./learnings.ts";
 import { CDP, type Params } from "./cdp-client.ts";
 import { guard, networkPolicy } from "./network-guard.ts";
 import { scan, Snapshots, type Row } from "./snapshot.ts";
@@ -7,8 +8,10 @@ export class Page {
   id: string;
   session: string;
   policy: ReturnType<typeof networkPolicy>;
+  learnings: Learnings;
   snapshots = new Snapshots();
   private cleanup: (() => void)[] = [];
+  origin?: string;
   sessions = new Set<string>();
   private children = new Map<string, Promise<void>>();
   private failure?: Error;
@@ -17,7 +20,9 @@ export class Page {
     id: string,
     session: string,
     policy: ReturnType<typeof networkPolicy>,
+    learnings = new Learnings(),
   ) {
+    this.learnings = learnings;
     this.client = client;
     this.id = id;
     this.session = session;
@@ -27,6 +32,16 @@ export class Page {
     return this.client.send(method, params, session);
   }
   async initialize() {
+    const navigated = (p: Params, id: string) => {
+      if (id !== this.session || p.frame.parentId) return;
+      try {
+        this.origin = new URL(p.frame.url).origin;
+      } catch {
+        this.origin = undefined;
+      }
+    };
+    this.client.on("Page.frameNavigated", navigated);
+    this.cleanup.push(() => this.client.off("Page.frameNavigated", navigated));
     const attached = (p: Params, parent: string) => {
       if (!this.sessions.has(parent)) return;
       const id = p.sessionId;
@@ -49,7 +64,7 @@ export class Page {
       () => this.client.off("Target.detachedFromTarget", detached),
     );
     await this.send("Runtime.runIfWaitingForDebugger");
-    await this.send("Page.setWebLifecycleState",{state:"active"});
+    await this.send("Page.setWebLifecycleState", { state: "active" });
     await this.configure(this.session);
     return this;
   }
@@ -140,6 +155,24 @@ export class Page {
     return result.result.value;
   }
   async rows(scope?: string) {
+    // A navigation can replace the isolated world between frame discovery and scanning.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.scanRows(scope);
+      } catch (error) {
+        if (
+          attempt >= 3 ||
+          !(error instanceof Error) ||
+          !/Cannot find context|Execution context was destroyed|No frame with given id/i.test(
+            error.message,
+          )
+        )
+          throw error;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+    }
+  }
+  private async scanRows(scope?: string) {
     const result: Row[] = [];
     for (const frame of await this.frames()) {
       const rows: Row[] = await this.evaluate(

@@ -1,4 +1,7 @@
-import { launch, type Options } from "./launcher.ts";
+import { createHash } from "node:crypto";
+import { join } from "node:path";
+import { Learnings } from "./learnings.ts";
+import { launch, dataDir, type Options } from "./launcher.ts";
 import { Page } from "./page.ts";
 import { networkPolicy } from "./network-guard.ts";
 export const assistanceLabels = {
@@ -18,6 +21,7 @@ export class TaskSpace {
   name: string;
   owner: "agent" | "human" = "agent";
   epoch = 0;
+  learnings = new Learnings();
   private visible: boolean;
   private handles = new Map<string, Page>();
   private tails = new Map<string, Promise<unknown>>();
@@ -35,6 +39,9 @@ export class TaskSpace {
     this.name = name;
     this.runtime = runtime;
     this.policy = policy;
+  }
+  get busy() {
+    return this.tails.size > 0 || this.activeReads.size > 0;
   }
   get pid() {
     return this.runtime.pid;
@@ -54,10 +61,10 @@ export class TaskSpace {
   takeOver() {
     this.epoch++;
     this.owner = "agent";
-    this.ownerChanged(this.owner);
     const notify = this.onResume;
     this.pending = undefined;
     this.onResume = undefined;
+    this.ownerChanged(this.owner);
     notify?.();
     return this.owner;
   }
@@ -83,18 +90,23 @@ export class TaskSpace {
     return this.pending;
   }
   async read<T>(fn: () => Promise<T>) {
-    if (this.pending)
+    if (this.owner === "human")
       throw new Error("Waiting for the person to return control");
+    const epoch = this.epoch;
     const operation = fn();
     this.activeReads.add(operation);
     try {
-      return await operation;
+      const result = await operation;
+      if (this.epoch !== epoch)
+        throw new Error("Control changed during reading");
+      return result;
     } finally {
       this.activeReads.delete(operation);
     }
   }
   async newPage() {
     if (this.owner !== "agent") throw new Error("Human owns this space");
+    const epoch = this.epoch;
     const { client } = this.runtime;
     const { targetId } = await client.send("Target.createTarget", {
       url: "about:blank",
@@ -105,7 +117,13 @@ export class TaskSpace {
         targetId,
         flatten: true,
       });
-      const page = new Page(client, targetId, sessionId, this.policy);
+      const page = new Page(
+        client,
+        targetId,
+        sessionId,
+        this.policy,
+        this.learnings,
+      );
       try {
         await page.initialize();
         if (this.visible)
@@ -117,6 +135,10 @@ export class TaskSpace {
       } catch (e) {
         await page.close();
         throw e;
+      }
+      if (this.epoch !== epoch) {
+        await page.close();
+        throw new Error("Control changed while opening a page");
       }
       this.handles.set(targetId, page);
       return page;
@@ -160,6 +182,34 @@ export class TaskSpace {
   }
 }
 export class Spaces {
+  readonly finished = new Set<string>();
+  private scope?: string;
+  private updated: () => void;
+  summaries() {
+    return [...this.entries].flatMap(([name, entry]) => {
+      const space = entry.live;
+      return space
+        ? [
+            {
+              name,
+              state: space.pending
+                ? "Necesita tu ayuda"
+                : space.owner === "human"
+                  ? "Bajo tu control"
+                  : entry.users
+                    ? "Trabajando"
+                    : "Disponible",
+              site: space.page().origin || "Sin sitio",
+            },
+          ]
+        : [];
+    });
+  }
+  constructor(identity?: string, updated: () => void = () => {}) {
+    this.updated = updated;
+    this.scope =
+      identity && createHash("sha256").update(identity).digest("hex");
+  }
   private entries = new Map<
     string,
     {
@@ -167,6 +217,7 @@ export class Spaces {
       options: Options;
       expires?: NodeJS.Timeout;
       human?: boolean;
+      live?: TaskSpace;
       users: number;
     }
   >();
@@ -185,6 +236,7 @@ export class Spaces {
     )
       throw new Error("Space already exists with different options");
     if (!entry) {
+      this.finished.delete(name);
       const opts = { mode: "ephemeral" as const, ...options };
       if (!["ephemeral", "attached", "persistent"].includes(opts.mode))
         throw new Error("Unknown mode");
@@ -199,15 +251,20 @@ export class Spaces {
       const space = (async () => {
         const task = new TaskSpace(
           name,
-          await launch(name, opts),
+          await launch(name, opts, this.scope),
           policy,
           opts.headless === false || opts.mode === "attached",
           (owner) => {
             if (!entry || this.entries.get(name) !== entry) return;
             entry.human = owner === "human";
             this.arm(name, entry);
+            this.updated();
           },
         );
+        if (this.scope)
+          task.learnings = new Learnings(
+            join(dataDir(), "sessions", this.scope, "learnings"),
+          );
         try {
           await task.newPage();
           return task;
@@ -218,6 +275,16 @@ export class Spaces {
       })();
       entry = { space, options: opts, users: 0 };
       this.entries.set(name, entry);
+      const createdEntry = entry;
+      void space.then(
+        (task) => {
+          if (this.entries.get(name) === createdEntry) {
+            createdEntry.live = task;
+            this.updated();
+          }
+        },
+        () => {},
+      );
       space.catch(() => {
         if (this.entries.get(name) === entry) this.entries.delete(name);
       });
@@ -245,11 +312,13 @@ export class Spaces {
     const entry = this.entries.get(name);
     if (!entry) return await opening.then(fn);
     entry.users++;
+    this.updated();
     clearTimeout(entry.expires);
     try {
       return await fn(await opening);
     } finally {
       entry.users--;
+      this.updated();
       if (this.entries.get(name) === entry) this.arm(name, entry);
     }
   }
@@ -263,6 +332,10 @@ export class Spaces {
     const e = this.entries.get(name);
     if (!e) return;
     this.entries.delete(name);
+    this.finished.add(name);
+    if (this.finished.size > 8)
+      this.finished.delete(this.finished.values().next().value!);
+    this.updated();
     clearTimeout(e.expires);
     await (await e.space).close();
   }

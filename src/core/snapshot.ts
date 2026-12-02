@@ -78,11 +78,24 @@ export function scan(scope?: string) {
         .map((id) => root.getElementById(id)?.textContent || "")
         .join(" ")
         .trim();
+      const privateInput =
+        input.type === "password" ||
+        /(?:^|\s)(?:username|current-password|new-password|one-time-code|cc-[a-z-]+)(?:$|\s)/i.test(
+          el.getAttribute("autocomplete") || "",
+        ) ||
+        /(?:otp|passcode|verification.?code|password)/i.test(
+          [
+            el.id,
+            el.getAttribute("name"),
+            labelled,
+            el.getAttribute("aria-label"),
+          ].join(" "),
+        );
       const name = (
         labelled ||
         el.getAttribute("aria-label") ||
         input.labels?.[0]?.textContent ||
-        el.textContent ||
+        (!privateInput && el.textContent) ||
         input.placeholder ||
         el.getAttribute("title") ||
         ""
@@ -95,10 +108,7 @@ export function scan(scope?: string) {
         role,
         name,
       };
-      if (
-        input.type !== "password" &&
-        ["input", "select", "textarea"].includes(tag)
-      )
+      if (!privateInput && ["input", "select", "textarea"].includes(tag))
         row.value = input.value.slice(0, 200);
       rows.push(row);
     }

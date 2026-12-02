@@ -54,7 +54,7 @@ async function executable() {
     }
   throw new Error("Set GENTLE_BROWSER_EXECUTABLE to your Chromium executable");
 }
-export async function launch(name: string, options: Options) {
+export async function launch(name: string, options: Options, scope?: string) {
   if (options.mode === "attached") {
     const url = new URL(options.endpoint || "http://127.0.0.1:9222");
     if (
@@ -79,7 +79,7 @@ export async function launch(name: string, options: Options) {
   const binary = await executable();
   const persistent = options.mode === "persistent";
   const profile = persistent
-    ? join(dataDir(), "profiles", Buffer.from(name).toString("hex"))
+    ? join(dataDir(), "profiles", scope || "", Buffer.from(name).toString("hex"))
     : await mkdtemp(join(tmpdir(), "gentle-browser-"));
   await mkdir(profile, { recursive: true, mode: 0o700 });
   // Chromium reports its own random port on stderr, including for persistent profiles.

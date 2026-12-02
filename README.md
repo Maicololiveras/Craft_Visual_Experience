@@ -43,7 +43,26 @@ Por ejemplo, puedes darle estas instrucciones a dos agentes de Gentle Shell:
 
 Para mantener tu navegación personal separada, usa uno de los dos perfiles administrados. En modo `attached` el agente comparte las sesiones iniciadas en el navegador al que lo conectaste. Si trabajas con un perfil persistente, inicia sesión dentro de la ventana de ese agente.
 
-Hoy el nombre identifica al espacio dentro de la instancia de la extensión. Omitirlo selecciona `default`. Las llamadas de una misma instancia que usan el mismo nombre comparten el espacio. La asignación y el control de acceso por identidad de agente son una mejora propuesta. Los localizadores aprendidos actualmente se comparten por origen.
+Gentle Browser usa la identidad de sesión de Pi para separar espacios, perfiles persistentes y localizadores aprendidos. Dos agentes con sesiones distintas pueden usar el mismo nombre, incluso `default`. Para recuperar un perfil persistente, reabre la misma sesión y el mismo espacio. Los perfiles de versiones anteriores permanecen en disco; la primera apertura con el nuevo esquema crea un perfil de sesión limpio y puede requerir iniciar sesión de nuevo.
+
+### Panel de navegadores
+
+Escribe `/navegadores` en Gentle Shell o en una pestaña de agente de GPUI. El selector muestra el nombre del espacio, el origen del sitio y el estado. Incluye los espacios de otros procesos locales del usuario y los cierres recientes de la sesión actual. Desde la pestaña del agente propietario puedes seleccionar **Ver pestaña**, **Tomar control**, **Devolver al agente** o **Cerrar espacio**. El directorio local publica metadatos de estado; los campos de formularios, las capturas y los parámetros de URL quedan fuera.
+
+Al tomar el control manual, solo la persona puede devolverlo desde el navegador, el panel o `/browser-resume`. Mientras tanto las herramientas del agente solo consultan estado. Una orden CDP ya enviada puede terminar. Si pulsas Detener, el lote comprueba la cancelación antes de iniciar el próximo paso y durante las esperas.
+
+### Esperar el resultado de una acción
+
+Dentro del mismo lote puedes enviar Enter y esperar una condición comprobable:
+
+```js
+return await tools.browser_run({name:"consulta",steps:[
+  {action:"press",target:"Buscar",key:"Enter"},
+  {action:"waitForHeading",target:"Medellín",timeoutMs:10000}
+]});
+```
+
+También existen `waitForUrl` (URL exacta en la página actual) y `waitForNewTab` (detecta una pestaña con la página actual como opener que se haya abierto desde el inicio del lote y esté en un origen permitido). La detección devuelve el origen de la pestaña.
 
 ## Cuando el agente necesita tu ayuda
 
@@ -55,7 +74,7 @@ Para tareas que requieren una cuenta, pide un espacio visible desde el principio
 2. Gentle Browser pone la pestaña al frente y publica el motivo en Gentle Shell. Durante la solicitud, el espacio suspende el cierre por inactividad y las herramientas de ese espacio dejan de aceptar nuevas acciones, lecturas y capturas del agente.
 3. Completa el paso directamente en la ventana. Pulsa **Devolver al agente** o escribe `/browser-resume portal-trabajo` en Gentle Shell. El agente recibe un nuevo turno para comprobar el resultado y continuar. Puedes consultar la solicitud con la acción `space`.
 
-El aviso se entrega dentro de Gentle Shell cuando el agente lo solicita. Mantén la sesión de Shell abierta durante el relevo. Al usar una lista de orígenes permitidos, incluye los orígenes del proveedor de identidad que necesite tu aplicación.
+Cuando el agente solicita ayuda, el cliente interactivo muestra un diálogo. En GPUI este usa la alerta «Needs you» y, según tus preferencias, puede reproducir sonido y llamar la atención en la barra de tareas o el Dock si GPUI está en segundo plano. Mantén la sesión de Shell abierta durante el relevo. Al usar una lista de orígenes permitidos, incluye los orígenes del proveedor de identidad que necesite tu aplicación.
 
 ## Operaciones del navegador
 
@@ -78,7 +97,7 @@ El despachador `craft_browser` admite las mismas operaciones con `action` sin pr
 - **persistent** conserva los datos del perfil identificado por nombre. Dos sesiones que deban reutilizar almacenamiento deben abrir el mismo perfil sucesivamente.
 - **attached** usa `options.endpoint`, por ejemplo `http://127.0.0.1:9222`, para conectarse a un Chromium que el usuario abrió con CDP. Crea pestañas propias en el perfil existente y las cierra al terminar.
 - **allowOrigins** acepta orígenes HTTP(S) exactos. Se inspeccionan las cabeceras de las navegaciones Document. CSS, imágenes, fuentes y scripts se transfieren en Chromium. Las páginas reciben restricciones de conexiones y workers, que pueden afectar aplicaciones con workers o APIs en otros orígenes. El alcance es la pestaña administrada. La extensión admite JavaScript de confianza mediante evaluate.
-- Los learnings se guardan por origen en `$XDG_DATA_HOME/gentle-browser/learnings`, con respaldo en `~/.local/share`, o en `%LOCALAPPDATA%\gentle-browser\learnings` en Windows. Se guardan el nombre, rol y localizador después de verificar el elemento. Los valores de los formularios quedan fuera del registro.
+- Los learnings se guardan por sesión y origen bajo `gentle-browser/sessions/<id>/learnings` en el directorio de datos del usuario. Se guardan el nombre, rol y localizador después de verificar el elemento. Los valores de los formularios quedan fuera del registro.
 
 ## Mediciones en Windows y macOS
 
