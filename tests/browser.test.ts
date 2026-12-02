@@ -1,3 +1,6 @@
+import { createServer as createTcpServer } from "node:net";
+import { once } from "node:events";
+import type { AddressInfo } from "node:net";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile, rm } from "node:fs/promises";
@@ -119,4 +122,22 @@ test("Chromium task isolation, policy, snapshots, actions, learning and shutdown
   await a.mutate(p.id, async () => true);
   await spaces.shutdown();
   assert.throws(() => process.kill(pid, 0));
+});
+
+test("navigation accepts a successful document with an empty HTTP reason phrase", async (t) => {
+  const html = "<h1>Loaded</h1>";
+  const server = createTcpServer(socket => socket.once("data", () => {
+    socket.end([
+      "HTTP/1.1 200 ", "Content-Type: text/html", "Connection: close",
+      "Content-Length: " + Buffer.byteLength(html), "", html
+    ].join("\r\n"));
+  }));
+  const spaces = new Spaces();
+  t.after(async () => { await spaces.shutdown(); server.close(); });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const url = "http://127.0.0.1:" + (server.address() as AddressInfo).port;
+  const page = (await spaces.useOrCreateTaskSpace("empty-phrase")).page();
+  await run(page, [{ action: "navigate", url }], () => {});
+  assert.equal(await page.evaluate("document.querySelector('h1').textContent"), "Loaded");
 });

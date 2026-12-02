@@ -1,3 +1,4 @@
+import { STATUS_CODES } from "node:http";
 import type { CDP, Params } from "./cdp-client.ts";
 export function origin(value: string) {
   const url = new URL(value);
@@ -51,7 +52,8 @@ export async function guard(
         await send("Fetch.continueResponse", {
           ...args,
           responseCode: p.responseStatusCode,
-          responsePhrase: p.responseStatusText,
+          // HTTP/2 has no reason phrase. CDP requires one when replacing headers.
+          responsePhrase: p.responseStatusText || STATUS_CODES[p.responseStatusCode] || "Response",
           responseHeaders: [
             ...(p.responseHeaders || []),
             { name: "Content-Security-Policy", value: policy.csp },
