@@ -26,16 +26,32 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Maicololiveras/gentle-shell-gpui
-          ref: fc2e2db7d62d23e5bdba65f33056c3358b8dc391
+          ref: b8dca1cb972b67e0ea92f23a85bace81dcf72492
           path: paired-host
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - id: host
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            paired-host/target/debug/gentle-shell-gpui
+            paired-host/target/debug/gentle-shell-gpui.exe
+          key: native-fixture-${{ matrix.os }}-${{ hashFiles('.github/workflows/native-fixture.yml') }}
       - uses: dtolnay/rust-toolchain@stable
+        if: steps.host.outputs.cache-hit != 'true'
       - name: Build paired host
+        if: steps.host.outputs.cache-hit != 'true'
         working-directory: paired-host
         run: cargo build --locked -p gentle-shell-gpui
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        if: steps.host.outputs.cache-hit != 'true'
+        with:
+          path: |
+            paired-host/target/debug/gentle-shell-gpui
+            paired-host/target/debug/gentle-shell-gpui.exe
+          key: ${{ steps.host.outputs.cache-primary-key }}
       - name: Exercise the native webview and capture guard
         shell: bash
         run: |
