@@ -4,6 +4,7 @@ import type { ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { once } from "node:events";
 import { randomBytes } from "node:crypto";
+import { run } from "../core/actions.ts";
 import type { Page } from "../core/page.ts";
 import { Spaces, type TaskSpace } from "../core/space-manager.ts";
 
@@ -72,18 +73,18 @@ export async function fixtureViewer() {
         res.setHeader("Content-Type", "text/html;charset=utf-8");
         res.end(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Prueba de visor · Gentle Browser</title><style>body{font:16px system-ui;margin:24px;background:#f2f5fa;color:#253043}img{display:block;width:min(100%,640px);height:auto;border-radius:8px}output{display:block;margin:12px 0}</style><h1>Prueba de interacción</h1><output aria-live="polite">Conectando</output><button id="take" disabled>Tomar control</button><button id="giveBack" disabled>Devolver al agente</button><img width="640" height="360" alt="Página de prueba interactiva"><script>
         const img=document.querySelector("img"), status=document.querySelector("output");
-        const events=new EventSource(location.pathname+"/frames");let frameEpoch;let inputQueue=Promise.resolve();
+        const events=new EventSource(location.pathname+"/frames");let frameEpoch,returning=false;let inputQueue=Promise.resolve();
         function input(kind,params){const stamp=frameEpoch;inputQueue=inputQueue.then(()=>fetch(location.pathname+"/"+kind+"?"+new URLSearchParams({...params,epoch:stamp}),{method:"POST"})).then(r=>{if(!r.ok)throw new Error()}).catch(()=>{status.textContent="Entrada rechazada"});}
-        events.onmessage=e=>{const f=JSON.parse(e.data);img.onload=()=>{frameEpoch=f.human?f.epoch:undefined;status.textContent=f.human?"Página de prueba disponible":"Visor vinculado";if(!img.dataset.displayed){img.dataset.displayed="1";void fetch(location.pathname+"/displayed",{method:"POST"});}};img.src="data:image/jpeg;base64,"+f.image};
+        events.onmessage=e=>{const f=JSON.parse(e.data);if(returning&&f.human)return;img.onload=()=>{if(returning&&f.human)return;frameEpoch=f.human?f.epoch:undefined;status.textContent=f.human?"Página de prueba disponible":"Visor vinculado";if(!img.dataset.displayed){img.dataset.displayed="1";void fetch(location.pathname+"/displayed",{method:"POST"});}};img.src="data:image/jpeg;base64,"+f.image};
         events.onerror=()=>{frameEpoch=undefined;img.removeAttribute("src");status.textContent="Desconectado";events.close()};
         events.addEventListener("paired",()=>{take.disabled=false;status.textContent="Visor vinculado"});
         take.onclick=async e=>{if(!e.isTrusted)return;take.disabled=true;
           const response=await fetch(location.pathname+"/take",{method:"POST"});
           if(response.ok)giveBack.disabled=false;else status.textContent="Relevo rechazado";};
         giveBack.onclick=async e=>{if(!e.isTrusted||!frameEpoch)return;
-          const ticket=frameEpoch;frameEpoch=undefined;img.onload=null;img.removeAttribute("src");events.onmessage=null;
+          const ticket=frameEpoch;returning=true;giveBack.disabled=true;frameEpoch=undefined;img.onload=null;img.removeAttribute("src");
           await inputQueue;const res=await fetch(location.pathname+"/return?"+new URLSearchParams({epoch:ticket}),{method:"POST"});
-          events.close();status.textContent=res.ok?"Contexto verificado":"Devolución pendiente";};
+          status.textContent=res.ok?"Contexto verificado":"Devolución pendiente";};
         img.tabIndex=0;
         img.onwheel=e=>{if(e.isTrusted&&frameEpoch){e.preventDefault();input("wheel",{dy:e.deltaY})}};
         img.onkeydown=e=>{if(!e.isTrusted||!frameEpoch||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
@@ -190,12 +191,8 @@ export async function fixtureViewer() {
         }
         const inputEpoch = space.epoch;
         if (url.pathname === path + "/return") {
-          binding = undefined;
-          epoch++;
-          stream.end();
-          stream = undefined;
-          await page.send("Page.stopScreencast");
           space.takeOver();
+          await page.send("Page.stopScreencast");
           const returned = space.epoch;
           const snapshot = await space.read(async () => {
             const before = await page.send("Page.getFrameTree");
@@ -217,6 +214,12 @@ export async function fixtureViewer() {
           )
             throw new Error("Revoked return");
           full = snapshot;
+          await page.send("Page.startScreencast", {
+            format: "jpeg",
+            quality: 70,
+            maxWidth: width,
+            maxHeight: height,
+          });
           space.needsSnapshot = undefined;
           space.changed();
           res.writeHead(204).end();
@@ -308,7 +311,9 @@ export async function fixtureViewer() {
         ready &&
         binding &&
         (isBound() ||
-          (space.owner === "agent" && binding.epoch === space.epoch + 1)) &&
+          (space.owner === "agent" &&
+            (binding.epoch === space.epoch + 1 ||
+              (full && binding.epoch + 1 === space.epoch)))) &&
         !space.pausing
       ) {
         stream.write(
@@ -362,6 +367,28 @@ export async function fixtureViewer() {
       space,
       page,
       close,
+      async writeSample(signal?: AbortSignal) {
+        if (!binding || space.needsSnapshot)
+          throw new Error("Wait for the verified context");
+        await space.mutate(page.id, async (check) => {
+          await run(
+            page,
+            [
+              {
+                action: "fill",
+                target: "Texto de prueba",
+                value: "Gentle Shell",
+              },
+            ],
+            check,
+            signal,
+            undefined,
+            undefined,
+            true,
+          );
+          check();
+        });
+      },
       displayed: () => displayed,
       returnedSnapshot: () => full,
       metrics: () => ({ frames, bytes }),

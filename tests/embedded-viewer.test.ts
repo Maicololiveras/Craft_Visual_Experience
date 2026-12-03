@@ -67,6 +67,7 @@ test("fixture viewer forwards a trusted click to the same TaskSpace page", async
     demo.space.read(() => demo.page.snapshot({})),
     /person/,
   );
+  await assert.rejects(demo.writeSample(), /control|stopped/i);
   const before = await host.evaluate("document.querySelector('img').src");
   const { x, y } = await host.evaluate(
     "(()=>{const r=document.querySelector('img').getBoundingClientRect();return {x:r.left+90*r.width/640,y:r.top+55*r.height/360}})()",
@@ -141,5 +142,18 @@ test("fixture viewer forwards a trusted click to the same TaskSpace page", async
     await demo.page.evaluate("document.cookie.includes('synthetic=neighbor')"),
     false,
   );
+  await demo.writeSample();
+  assert.equal(
+    await demo.page.evaluate("document.querySelector('input').value"),
+    "Gentle Shell",
+  );
+  while (
+    !(await host.evaluate(
+      "!!document.querySelector('img').getAttribute('src')",
+    ))
+  ) {
+    assert.ok(Date.now() < deadline, "No frame after human return");
+    await delay(20);
+  }
   t.diagnostic(JSON.stringify(demo.metrics()));
 });

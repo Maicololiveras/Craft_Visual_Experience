@@ -295,7 +295,9 @@ export function browserExtension(pi: {
           if (fixtures.get(spaces) === opening) fixtures.delete(spaces);
         });
       }
-      return (await opening).status();
+      const fixture = await opening;
+      if (r.kind === "writeSample") await fixture.writeSample(signal);
+      return fixture.status();
     }
     if (r.action === "status") return { spaces: spaces.names() };
     const name = r.name || "default";

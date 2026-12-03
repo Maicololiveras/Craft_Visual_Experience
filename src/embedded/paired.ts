@@ -28,6 +28,7 @@ export async function openPairedFixture(
     await fixture.bind(binding);
     return {
       close: fixture.close,
+      writeSample: fixture.writeSample,
       status: () => ({
         surface: binding.surface,
         displayed: fixture.displayed(),

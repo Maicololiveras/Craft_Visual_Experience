@@ -64,6 +64,7 @@ try {
     );
     await delay(200);
   }
+  await fixture.writeSample();
   const tabs = (await invoke("--browser", { op: "tabs" })).ok.tabs;
   const i = tabs.findIndex((t: { protected?: boolean }) => t.protected);
   assert.ok(i >= 0);
