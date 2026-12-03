@@ -138,3 +138,9 @@ Escribe `/galeria` en Gentle Shell. Abre una ventana local de la extensión, ind
 La galería funciona con metadatos, sin tomar capturas ni transmitir vídeo. Durante el relevo y el control humano muestra una máscara privada. La verificación posterior también mantiene el sitio oculto. Las otras sesiones siguen disponibles en el selector de metadatos `/navegadores`.
 
 Al crear un espacio desde la sesión padre, la acción `space` acepta el `taskId` de una tarea de Gentle Agents activa en esa sesión. Solo un espacio efímero nuevo asociado a esa ejecución se libera con su evento terminal de Shell. Un turno terminado, un espacio persistente, una ventana externa y un relevo humano quedan fuera de ese cierre dirigido. Los espacios sin asociación conservan su ciclo de vida habitual.
+
+### Visor sintético en Gentle Shell GPUI (experimental)
+
+Arranca el anfitrión con soporte para `open_craft_fixture` y configura una misma clave aleatoria de al menos 32 caracteres en `GENTLE_CRAFT_FIXTURE_PAIRING` para GPUI y la extensión. Define `GENTLE_CRAFT_GPUI_EXECUTABLE` con la ruta al binario de ese anfitrión. La primera llamada a `craft_browser {"action":"syntheticViewer"}` abre la tarjeta. Repetirla consulta el mismo espacio. Para ver al agente escribir en la página original, usa `{"action":"syntheticViewer","kind":"writeSample"}`. Introduce el texto fijo «Gentle Shell» en el formulario de prueba. Pulsa **Tomar control**, interactúa con el formulario ficticio y pulsa **Devolver al agente**. El campo `verified` confirma que Craft obtuvo una lectura FULL estable después del relevo.
+
+Usa solo contenido sintético. La vía de pantalla del anfitrión permanece bloqueada mientras exista la tarjeta, incluso oculta. Ciérrala desde la bandeja al terminar. La prueba admite una tarjeta protegida por usuario a la vez. Terminales, otros MCP y capturadores del sistema quedan fuera de esta protección.
