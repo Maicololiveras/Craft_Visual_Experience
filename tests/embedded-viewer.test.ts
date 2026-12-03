@@ -121,7 +121,7 @@ test("fixture viewer forwards a trusted click to the same TaskSpace page", async
   // A second space shares the fixture origin, never its storage partition.
   const neighbor = (await driver.useOrCreateTaskSpace("neighbor")).page();
   await neighbor.send("Page.navigate", {
-    url: new URL("/fixture", demo.url).href,
+    url: new URL("/fixture", demo.siteOrigin).href,
   });
   await neighbor.evaluate(
     "localStorage.setItem('partition','neighbor');document.cookie='synthetic=neighbor;path=/'",
