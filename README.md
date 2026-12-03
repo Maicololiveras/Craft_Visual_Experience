@@ -130,3 +130,11 @@ Ambas plataformas redujeron el snapshot de 25.760 a 264 bytes al consultar el ca
 ## Gentle Hub
 
 El catálogo descubre repositorios públicos mediante el topic de GitHub `gentle-shell-package` y los clasifica como extensión mediante `gentle-shell-extension`. El descubrimiento es eventual. Los keywords npm describen el paquete y el campo `pi.extensions` señala el punto de entrada para Gentle Shell. [Criterios de Gentle Hub](https://gentlemanprogramming.com/gentle-hub/#join)
+
+### Galería visual de la sesión
+
+Escribe `/galeria` en Gentle Shell. Abre una ventana local de la extensión, independiente de los sitios que visita el agente. Las tarjetas muestran el espacio, la sesión, el estado y el origen. Selecciona una tarjeta para ampliarla. **Ver navegador** enfoca la pestaña original, **Tomar control** espera el drenaje y **Devolver al agente** exige una lectura fresca. Escape vuelve a la galería. **Crear espacio** abre un Chromium efímero visible. El tema se elige localmente.
+
+La galería funciona con metadatos, sin tomar capturas ni transmitir vídeo. Durante el relevo y el control humano muestra una máscara privada. La verificación posterior también mantiene el sitio oculto. Las otras sesiones siguen disponibles en el selector de metadatos `/navegadores`.
+
+Al crear un espacio desde la sesión padre, la acción `space` acepta el `taskId` de una tarea de Gentle Agents activa en esa sesión. Solo un espacio efímero nuevo asociado a esa ejecución se libera con su evento terminal de Shell. Un turno terminado, un espacio persistente, una ventana externa y un relevo humano quedan fuera de ese cierre dirigido. Los espacios sin asociación conservan su ciclo de vida habitual.

@@ -16,7 +16,12 @@ export type Step = {
   maxTokens?: number;
 };
 
-function interact(path: string[], action: string, value: string) {
+function interact(
+  path: string[],
+  action: string,
+  value: string,
+  identity?: string,
+) {
   let root: Document | ShadowRoot = document;
   let el: HTMLElement | null = null;
   for (const [i, selector] of path.entries()) {
@@ -27,7 +32,15 @@ function interact(path: string[], action: string, value: string) {
       root = el.shadowRoot;
     }
   }
-  if (!el) return false;
+  if (
+    !el ||
+    (
+      globalThis as typeof globalThis & {
+        craftNodes?: WeakMap<Element, string>;
+      }
+    ).craftNodes?.get(el) !== identity
+  )
+    return false;
   if (action === "click") el.click();
   if (action === "press") {
     el.focus();
@@ -35,6 +48,12 @@ function interact(path: string[], action: string, value: string) {
       throw new Error("Keyboard target did not receive focus");
   }
   if (action === "fill") {
+    if (
+      el.matches(
+        ":disabled, [readonly], [aria-disabled=true], [aria-readonly=true]",
+      )
+    )
+      throw new Error("Text field cannot receive input");
     if (
       value &&
       (el instanceof HTMLTextAreaElement ||
@@ -93,22 +112,20 @@ async function element(
     }
   }
   const learned = (await page.learnings.entries(site)).get(key);
-  loc ??= learned?.loc;
+
   const rows = await page.rows(step.scope);
   let row = rows.find(
     (r) =>
       r.loc === loc &&
       (!learned || (r.role === learned.role && r.name === learned.name)),
   );
-  if (!row && !ref && !explicit) {
-    const matches = rows.filter((r) =>
-      learned
-        ? r.role === learned.role && r.name === learned.name
-        : r.name === key,
+  if (ref && (!row || row.identity !== page.snapshots.identity(key)))
+    throw new ElementResolutionError(
+      "permanent",
+      "Stale snapshot reference; read a fresh snapshot",
     );
-    const candidates = matches.length
-      ? matches
-      : rows.filter((r) => r.name === (learned?.name || key));
+  if (!ref && !explicit) {
+    const candidates = rows.filter(r => r.name === (learned?.name ?? key));
     if (candidates.length > 1)
       throw new ElementResolutionError(
         "permanent",
@@ -136,7 +153,7 @@ async function element(
     "(" +
       interact.toString() +
       ")(" +
-      [path, step.action, step.value || ""]
+      [path, step.action, step.value || "", row.identity]
         .map((v) => JSON.stringify(v))
         .join(",") +
       ")",
@@ -172,7 +189,13 @@ async function element(
       frame.session,
     );
   }
-  if (!ref && !explicit) await page.learnings.record(site, key, row);
+  if (
+    !ref &&
+    !explicit &&
+    !row.sensitive &&
+    !(row.value && [key, row.name, row.loc].some((v) => v.includes(row.value!)))
+  )
+    await page.learnings.record(site, key, row);
 }
 export async function run(
   page: Page,
@@ -245,7 +268,7 @@ export async function run(
           }
           if (
             s.action === "waitForHeading" &&
-            (await page.rows()).some(
+            (await page.rows(s.scope)).some(
               (row) => row.role === "heading" && row.name === s.target,
             )
           )
@@ -319,6 +342,7 @@ export async function run(
             page,
             s.action === "capture" ? "screenshot" : s.action,
             s.maxTokens,
+            check,
           ),
         );
       else throw new Error("Unknown batch action: " + s.action);

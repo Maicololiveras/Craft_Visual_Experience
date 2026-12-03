@@ -1,4 +1,6 @@
-import { createHash } from "node:crypto";
+import { revokeExports } from "./quick.ts";
+import { discardBaseline } from "./visual-review.ts";
+import { createHash, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { Learnings } from "./learnings.ts";
 import { launch, dataDir, type Options } from "./launcher.ts";
@@ -14,6 +16,15 @@ export type Assistance = {
   pageId: string;
 };
 export class TaskSpace {
+  readonly id = randomUUID();
+  private primary?: string;
+  get focusPageId() {
+    const id = this.controlPage ?? this.needsSnapshot ?? this.primary;
+    return id && this.handles.has(id) ? id : undefined;
+  }
+  async drained() {
+    await Promise.allSettled([...this.tails.values(), ...this.activeReads]);
+  }
   pending?: Assistance;
   private onResume?: () => void;
   private activeReads = new Set<Promise<unknown>>();
@@ -39,6 +50,10 @@ export class TaskSpace {
     this.name = name;
     this.runtime = runtime;
     this.policy = policy;
+  }
+  changed() {
+    this.ownerChanged(this.owner);
+    for (const page of this.handles.values()) page.refreshControls();
   }
   get busy() {
     return this.tails.size > 0 || this.activeReads.size > 0;
@@ -72,16 +87,22 @@ export class TaskSpace {
   get controlPage() {
     return this.pending?.pageId ?? this.manualPage;
   }
-  async handOff(pageId = this.pages()[0]) {
+  async handOff(pageId = this.focusPageId) {
     if (this.owner === "human") return this.owner;
     this.manualPage = pageId;
+    for (const page of this.handles.values()) {
+      discardBaseline(page);
+      page.snapshots.clear();
+    }
     this.draining = true;
     this.epoch++;
     this.owner = "human";
-    this.ownerChanged(this.owner);
+    this.changed();
     await Promise.allSettled([...this.tails.values(), ...this.activeReads]);
+    await Promise.all([...this.handles.values()].map(revokeExports));
+    for (const page of this.handles.values()) page.snapshots.clear();
     this.draining = false;
-    this.ownerChanged(this.owner);
+    this.changed();
     return this.owner;
   }
   takeOver() {
@@ -93,7 +114,7 @@ export class TaskSpace {
     const notify = this.onResume;
     this.pending = undefined;
     this.onResume = undefined;
-    this.ownerChanged(this.owner);
+    this.changed();
     notify?.();
     return this.owner;
   }
@@ -200,11 +221,26 @@ export class TaskSpace {
           }
         }
         if (this.visible)
-          await page.enableHandoff((owner) => {
-            if (this.controlPage && this.controlPage !== page.id) return;
-            if (owner === "agent") this.takeOver();
-            else void this.handOff(page.id);
-          });
+          await page.enableHandoff(
+            (owner) => {
+              if (this.controlPage && this.controlPage !== page.id) return;
+              if (owner === "agent") this.takeOver();
+              else void this.handOff(page.id);
+            },
+            () => ({
+              human: this.owner === "human",
+              disabled:
+                this.pausing ||
+                (!!this.controlPage && this.controlPage !== page.id),
+              label: this.pausing
+                ? "Pausando…"
+                : this.owner === "human"
+                  ? "Devolver al agente"
+                  : this.needsSnapshot
+                    ? "Verificando · Tomar control"
+                    : "Tomar control",
+            }),
+          );
       } catch (e) {
         await page.close();
         throw e;
@@ -213,15 +249,28 @@ export class TaskSpace {
         await page.close();
         throw new Error("Control changed while opening a page");
       }
+      this.primary ??= targetId;
       this.handles.set(targetId, page);
+      const drop = () => {
+        if (this.handles.get(targetId) === page) this.handles.delete(targetId);
+        discardBaseline(page);
+        client.off("disconnect", drop);
+        client.off("Target.detachedFromTarget", detached);
+        this.changed();
+      };
+      const detached = (event: { sessionId: string }) => {
+        if (event.sessionId === sessionId) drop();
+      };
+      client.on("Target.detachedFromTarget", detached);
+      client.once("disconnect", drop);
       return page;
     } catch (e) {
       await client.send("Target.closeTarget", { targetId }).catch(() => {});
       throw e;
     }
   }
-  page(id = this.pages()[0]) {
-    const page = this.handles.get(id);
+  page(id = this.primary) {
+    const page = id && this.handles.get(id);
     if (!page) throw new Error("Unknown page in this space");
     return page;
   }
@@ -248,7 +297,10 @@ export class TaskSpace {
   async close() {
     this.pending = undefined;
     this.onResume = undefined;
-    await this.handOff();
+    this.epoch++;
+    this.owner = "human";
+    this.draining = true;
+    await this.drained();
     await Promise.allSettled([...this.handles.values()].map((p) => p.close()));
     await this.runtime.close();
     this.handles.clear();
@@ -258,6 +310,42 @@ export class Spaces {
   readonly finished = new Set<string>();
   private scope?: string;
   private updated: () => void;
+  galleryRows() {
+    return [...this.entries].flatMap(([name, e]) => {
+      const s = e.live;
+      if (!s) return [];
+      const hidden = s.owner === "human" || !!s.needsSnapshot;
+      const pageId = s.focusPageId;
+      return [
+        {
+          name,
+          id: s.id,
+          epoch: s.epoch,
+          pageId,
+          private: s.owner === "human",
+          verifying: !!s.needsSnapshot,
+          draining: s.pausing,
+          site: hidden || !pageId ? "" : s.page(pageId).origin,
+          reason: s.pending && assistanceLabels[s.pending.reason],
+          state: e.closing
+            ? "Cerrando"
+            : s.pausing
+              ? "Pausando"
+              : s.pending
+                ? "Necesita tu ayuda"
+                : s.owner === "human"
+                  ? "Bajo tu control"
+                  : s.needsSnapshot
+                    ? "Verificando contexto"
+                    : !pageId
+                      ? "Desconectado"
+                      : e.users
+                        ? "Trabajando"
+                        : "Disponible",
+        },
+      ];
+    });
+  }
   summaries() {
     return [...this.entries].flatMap(([name, entry]) => {
       const space = entry.live;
@@ -274,7 +362,12 @@ export class Spaces {
                     : entry.users
                       ? "Trabajando"
                       : "Disponible",
-              site: space.page().origin || "Sin sitio",
+              site:
+                space.owner === "agent" &&
+                !space.needsSnapshot &&
+                space.focusPageId
+                  ? space.page(space.focusPageId).origin || "Sin sitio"
+                  : "Sin previsualización",
             },
           ]
         : [];
@@ -294,12 +387,18 @@ export class Spaces {
       human?: boolean;
       live?: TaskSpace;
       users: number;
+      closing?: Promise<void>;
+      task?: string;
+      finishing?: boolean;
     }
   >();
-  async useOrCreateTaskSpace(name: string, options?: Options) {
+  async useOrCreateTaskSpace(name: string, options?: Options, task?: string) {
     if (!name || name.length > 100)
       throw new Error("Expected a space name of 1–100 characters");
     let entry = this.entries.get(name);
+    if (entry && task && entry.task !== task)
+      throw new Error("Space already exists outside this task");
+    if (entry?.closing || entry?.finishing) throw new Error("Space is closing");
     if (
       entry &&
       options &&
@@ -348,7 +447,7 @@ export class Spaces {
           throw e;
         }
       })();
-      entry = { space, options: opts, users: 0 };
+      entry = { space, options: opts, users: 0, task };
       this.entries.set(name, entry);
       const createdEntry = entry;
       void space.then(
@@ -372,7 +471,13 @@ export class Spaces {
     entry: NonNullable<ReturnType<typeof this.entries.get>>,
   ) {
     clearTimeout(entry.expires);
-    if (!entry.human && !entry.users && entry.options.mode === "ephemeral")
+    if (
+      !entry.task &&
+      !entry.closing &&
+      !entry.human &&
+      !entry.users &&
+      entry.options.mode === "ephemeral"
+    )
       entry.expires = setTimeout(
         () => void this.close(name).catch(() => {}),
         entry.options.ttlMs ?? 300000,
@@ -382,8 +487,9 @@ export class Spaces {
     name: string,
     options: Options | undefined,
     fn: (space: TaskSpace) => Promise<T>,
+    task?: string,
   ) {
-    const opening = this.useOrCreateTaskSpace(name, options);
+    const opening = this.useOrCreateTaskSpace(name, options, task);
     const entry = this.entries.get(name);
     if (!entry) return await opening.then(fn);
     entry.users++;
@@ -403,16 +509,61 @@ export class Spaces {
   names() {
     return [...this.entries.keys()];
   }
+  async finishTask(task: string) {
+    await Promise.all(
+      [...this.entries].map(async ([name, entry]) => {
+        if (
+          entry.task !== task ||
+          entry.options.mode !== "ephemeral" ||
+          entry.finishing
+        )
+          return;
+        entry.task = undefined;
+        const space = await entry.space;
+        if (
+          this.entries.get(name) !== entry ||
+          space.owner !== "agent" ||
+          space.pending ||
+          space.needsSnapshot
+        )
+          return;
+        const epoch = space.epoch;
+        entry.finishing = true;
+        try {
+          await space.drained();
+          if (
+            this.entries.get(name) === entry &&
+            space.owner === "agent" &&
+            !space.pending &&
+            space.epoch === epoch
+          )
+            await this.close(name);
+        } finally {
+          entry.finishing = false;
+        }
+      }),
+    );
+  }
   async close(name: string) {
     const e = this.entries.get(name);
     if (!e) return;
-    this.entries.delete(name);
-    this.finished.add(name);
-    if (this.finished.size > 8)
-      this.finished.delete(this.finished.values().next().value!);
-    this.updated();
+    if (e.closing) return e.closing;
     clearTimeout(e.expires);
-    await (await e.space).close();
+    e.closing = e.space
+      .then((space) => space.close())
+      .then(() => {
+        if (this.entries.get(name) !== e) return;
+        this.entries.delete(name);
+        this.finished.add(name);
+        if (this.finished.size > 8)
+          this.finished.delete(this.finished.values().next().value!);
+      })
+      .finally(() => {
+        e.closing = undefined;
+        this.updated();
+      });
+    this.updated();
+    return e.closing;
   }
   async shutdown() {
     await Promise.allSettled(this.names().map((n) => this.close(n)));
