@@ -488,7 +488,9 @@ export class Spaces {
     options: Options | undefined,
     fn: (space: TaskSpace) => Promise<T>,
     task?: string,
+    expected?: TaskSpace,
   ) {
+    if(expected && this.entries.get(name)?.live!==expected)throw new Error("Task page disconnected");
     const opening = this.useOrCreateTaskSpace(name, options, task);
     const entry = this.entries.get(name);
     if (!entry) return await opening.then(fn);

@@ -41,22 +41,29 @@ type Context = {
   isIdle?: () => boolean;
   sessionManager?: { getSessionId(): string };
 };
-export function browserExtension(pi: {
-  registerCommand?: (
-    name: string,
-    command: {
-      description: string;
-      handler: (args: string, ctx: Context) => Promise<void>;
-    },
-  ) => void;
-  sendMessage?: (
-    message: { customType: string; content: string; display: boolean },
-    options?: { triggerTurn: boolean; deliverAs?: "followUp" },
-  ) => void;
-  events?: { on(name: string, fn: (value: any) => void): () => void };
-  registerTool: (tool: any) => void;
-  on: (event: string, fn: () => Promise<void>) => void;
-}) {
+export function browserExtension(
+  pi: {
+    registerCommand?: (
+      name: string,
+      command: {
+        description: string;
+        handler: (args: string, ctx: Context) => Promise<void>;
+      },
+    ) => void;
+    sendMessage?: (
+      message: { customType: string; content: string; display: boolean },
+      options?: { triggerTurn: boolean; deliverAs?: "followUp" },
+    ) => void;
+    events?: { on(name: string, fn: (value: any) => void): () => void };
+    registerTool: (tool: any) => void;
+    on: (event: string, fn: () => Promise<void>) => void;
+  },
+  pairTaskViewer?: import("../embedded/task-gallery.ts").PairTaskViewer,
+) {
+  // Explicit synthetic QA profile. Ordinary installations retain their existing transport.
+  const trial = process.env.GENTLE_CRAFT_NATIVE_GALLERY === "synthetic";
+  let gallery:
+    Promise<import("../embedded/task-gallery.ts").TaskGallery> | undefined;
   const fixtures = new Map<
     Spaces,
     Promise<
@@ -93,6 +100,9 @@ export function browserExtension(pi: {
       void sessions
         .get(e.sessionId)
         ?.finishTask(lease)
+        .then(async () => {
+          await (await gallery)?.finish(lease);
+        })
         .catch(() => {});
     }
   });
@@ -135,6 +145,15 @@ export function browserExtension(pi: {
     description: "Galería visual de los espacios de esta sesión",
     async handler(_, ctx) {
       const spaces = owned(ctx);
+      if (trial) {
+        ctx.ui.notify(
+          spaces.names().length
+            ? "La sesión está en la tarjeta de Gentle Shell."
+            : "La primera tarea de navegador abrirá la galería.",
+          "info",
+        );
+        return;
+      }
       let opening = galleries.get(spaces);
       if (opening && !(await opening).closed) {
         await (await opening).focus();
@@ -284,6 +303,57 @@ export function browserExtension(pi: {
     signal?.throwIfAborted();
     const spaces = owned(ctx);
     const ui = ctx?.ui;
+    const name = r.name || "default";
+    let expected: TaskSpace | undefined;
+    let boundTask: string | undefined;
+    const checkLease = () => {
+      if (
+        trial &&
+        tasks.get(
+          JSON.stringify([ctx?.sessionManager?.getSessionId(), r.taskId]),
+        ) !== boundTask
+      )
+        throw new Error("Task lease expired");
+    };
+    if (trial) {
+      if (r.action === "status") return { spaces: spaces.names() };
+      if (r.action === "history" && !spaces.existing(name)) return [];
+      const session = ctx?.sessionManager?.getSessionId();
+      const key = JSON.stringify([session, r.taskId]);
+      boundTask = tasks.get(key);
+      if (!session || !r.taskId || !boundTask)
+        throw new Error("Expected an active task in this host session");
+      if (r.options && Object.keys(r.options).length)
+        throw new Error("The trial uses an isolated headless profile");
+      if (!["space", "run", "snapshot", "history"].includes(r.action))
+        throw new Error("Unsupported operation in the synthetic gallery");
+      if (
+        r.action === "run" &&
+        (!Array.isArray(r.steps) ||
+          r.steps.some(
+            (step) =>
+              !["fill", "click", "press", "wait", "snapshot"].includes(
+                step.action,
+              ),
+          ))
+      )
+        throw new Error("The trial accepts only synthetic form interaction");
+      if (r.action === "history") {
+        if (!gallery || !(await gallery).matches(spaces, name, boundTask))
+          throw new Error("Task does not own this history");
+      } else {
+        gallery ??= import("../embedded/task-gallery.ts").then(
+          (m) => new m.TaskGallery(pairTaskViewer),
+        );
+        const resource = await (
+          await gallery
+        ).ensure(spaces, name, boundTask, () => tasks.get(key) === boundTask);
+        expected = resource.space;
+        if (r.pageId && r.pageId !== resource.pageId)
+          throw new Error("Page outside the task gallery");
+        r = { ...r, pageId: resource.pageId };
+      }
+    }
     if (r.action === "syntheticViewer") {
       let opening = fixtures.get(spaces);
       if (!opening) {
@@ -300,7 +370,6 @@ export function browserExtension(pi: {
       return fixture.status();
     }
     if (r.action === "status") return { spaces: spaces.names() };
-    const name = r.name || "default";
     if (r.action === "close") {
       if ((await spaces.existing(name))?.owner === "human")
         throw new Error("Waiting for human assistance");
@@ -322,21 +391,26 @@ export function browserExtension(pi: {
       ].includes(r.action)
     )
       throw new Error("Unknown browser action");
-    if (r.action === "history" && !spaces.existing(name)) return [];
+    if (r.action === "history") {
+      const space = await spaces.existing(name);
+      checkLease();
+      return space ? (history.get(space) ?? []) : [];
+    }
     const task =
       r.taskId &&
       tasks.get(
         JSON.stringify([ctx?.sessionManager?.getSessionId(), r.taskId]),
       );
-    if (r.taskId && (!task || r.action !== "space"))
+    if (r.taskId && (!task || (!trial && r.action !== "space")))
       throw new Error(
         "Expected an active task in this session when creating a space",
       );
-    return spaces.use(
+    const result = await spaces.use(
       name,
       r.options,
       async (space: TaskSpace) => {
         signal?.throwIfAborted();
+        checkLease();
         if (
           space.owner === "human" &&
           r.action !== "space" &&
@@ -365,8 +439,6 @@ export function browserExtension(pi: {
               }),
             );
           }
-          case "history":
-            return history.get(space) ?? [];
           case "space":
             return {
               name,
@@ -521,7 +593,10 @@ export function browserExtension(pi: {
               run(
                 p,
                 steps,
-                check,
+                () => {
+                  check();
+                  checkLease();
+                },
                 signal,
                 (id) => space.adoptPopup(id, p.id),
                 (index, state) => {
@@ -540,7 +615,10 @@ export function browserExtension(pi: {
         }
       },
       task,
+      expected,
     );
+    checkLease();
+    return result;
   }
   const properties = {
     action: { type: "string" },
@@ -631,6 +709,7 @@ export function browserExtension(pi: {
     await Promise.allSettled(
       [...fixtures.values()].map(async (opening) => (await opening).close()),
     );
+    await (await gallery)?.close();
     fixtures.clear();
     galleries.clear();
     stopTasks?.();

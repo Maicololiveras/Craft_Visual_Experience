@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
-import { openPairedFixture } from "../../src/embedded/paired.ts";
+import { ordinaryTask } from "./ordinary-task.ts";
 
 if (process.env.GITHUB_ACTIONS !== "true" || !process.argv[2])
   throw new Error(
@@ -41,7 +41,7 @@ const invoke = async (mode: string, op: Record<string, unknown>) => {
     throw new Error("Host CLI unavailable");
   }
 };
-let fixture: Awaited<ReturnType<typeof openPairedFixture>> | undefined;
+let shutdown: (() => Promise<void>) | undefined;
 try {
   const deadline = Date.now() + 90000;
   while (true) {
@@ -56,15 +56,9 @@ try {
     assert.ok(Date.now() < deadline, "GPUI workspace did not start");
     await delay(500);
   }
-  fixture = await openPairedFixture(executable);
-  while (!fixture.status().displayed) {
-    assert.ok(
-      Date.now() < deadline,
-      "Native webview did not decode the original page frame",
-    );
-    await delay(200);
-  }
-  await fixture.writeSample();
+  process.env.GENTLE_CRAFT_GPUI_EXECUTABLE = executable;
+  process.env.GENTLE_CRAFT_NATIVE_GALLERY = "synthetic";
+  shutdown = await ordinaryTask();
   const tabs = (await invoke("--browser", { op: "tabs" })).ok.tabs;
   const i = tabs.findIndex((t: { protected?: boolean }) => t.protected);
   assert.ok(i >= 0);
@@ -89,7 +83,7 @@ try {
   );
 } finally {
   try {
-    await fixture?.close();
+    await shutdown?.();
   } finally {
     host.kill();
   }
