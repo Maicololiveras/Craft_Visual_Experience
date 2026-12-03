@@ -86,12 +86,15 @@ export class TaskGallery {
       check();
       await this.pair(viewer);
       check();
-      const deadline = Date.now() + 15000;
+      const deadline = Date.now() + 90000;
       while (!viewer.displayed()) {
         check();
         if (Date.now() > deadline)
-          throw new Error("The native gallery did not display the task page");
-        await delay(40);
+          throw new Error(
+            "The native gallery did not confirm the first frame: " +
+              JSON.stringify(viewer.displayState()),
+          );
+        await delay(100);
       }
       const attached = viewer;
       return {

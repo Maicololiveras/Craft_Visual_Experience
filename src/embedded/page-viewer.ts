@@ -63,6 +63,8 @@ export async function pageViewer(space: TaskSpace, page: Page) {
         );
         res.setHeader("Content-Type", "text/html;charset=utf-8");
         res.end(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Prueba de visor · Gentle Browser</title><style>body{font:16px system-ui;margin:24px;background:#f2f5fa;color:#253043}img{display:block;width:min(100%,640px);height:auto;border-radius:8px}output{display:block;margin:12px 0}</style><nav aria-label="Galería de sesiones"><button id="sessions">Sesiones</button></nav><section id="list" hidden><h1>Sesiones de navegador</h1><button id="selectSession">Abrir sesión de prueba</button></section><main id="detail"><h1>Sesión de navegador</h1><output aria-live="polite">Conectando</output><button id="take" disabled>Tomar control</button><button id="giveBack" disabled>Devolver al agente</button><img width="640" height="360" alt="Página de prueba interactiva"></main><script>
+        const byId=id=>document.getElementById(id);
+        const sessions=byId("sessions"),detail=byId("detail"),list=byId("list"),selectSession=byId("selectSession"),take=byId("take"),giveBack=byId("giveBack");
         sessions.onclick=()=>{detail.hidden=true;list.hidden=false;selectSession.focus()};selectSession.onclick=()=>{list.hidden=true;detail.hidden=false;sessions.focus()};
         const img=document.querySelector("img"), status=document.querySelector("output");
         const events=new EventSource(location.pathname+"/frames");let frameEpoch,returning=false;let inputQueue=Promise.resolve();
@@ -356,6 +358,7 @@ export async function pageViewer(space: TaskSpace, page: Page) {
       displayed: () => displayed,
       returnedSnapshot: () => full,
       metrics: () => ({ frames, bytes }),
+      displayState: () => ({ claimed, streaming: !!stream, frames }),
     };
   } catch (e) {
     await close();
