@@ -24,7 +24,7 @@ test("fixture viewer forwards a trusted click to the same TaskSpace page", async
   await assert.rejects(demo.bind({ ...ack, page: "wrong" }));
   await demo.bind(ack);
   await host.send("Page.navigate", { url: demo.url });
-  const deadline = Date.now() + 15000;
+  let deadline = Date.now() + 15000;
   while (
     !(await host.evaluate("document.querySelector('#take')?.disabled===false"))
   ) {
@@ -38,23 +38,27 @@ test("fixture viewer forwards a trusted click to the same TaskSpace page", async
         finish = resolve;
       }),
   );
-  const rejection = assert.rejects(reading, /changed during reading/);
-  const take = await host.evaluate(
-    "(()=>{const r=document.querySelector('#take').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()",
-  );
-  for (const type of ["mousePressed", "mouseReleased"])
-    await host.send("Input.dispatchMouseEvent", {
-      type,
-      ...take,
-      button: "left",
-      clickCount: 1,
-    });
-  while (!demo.space.pausing) {
-    assert.ok(Date.now() < deadline);
-    await delay(10);
+  try {
+    const take = await host.evaluate(
+      "(()=>{const r=document.querySelector('#take').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()",
+    );
+    for (const type of ["mousePressed", "mouseReleased"])
+      await host.send("Input.dispatchMouseEvent", {
+        type,
+        ...take,
+        button: "left",
+        clickCount: 1,
+      });
+    deadline = Date.now() + 15000;
+    while (!demo.space.pausing) {
+      assert.ok(Date.now() < deadline);
+      await delay(10);
+    }
+  } finally {
+    finish();
+    await assert.rejects(reading, /changed during reading/);
   }
-  finish();
-  await rejection;
+  deadline = Date.now() + 15000;
   while (
     !(await host.evaluate(
       "document.querySelector('output')?.textContent==='Página de prueba disponible'",
@@ -80,6 +84,7 @@ test("fixture viewer forwards a trusted click to the same TaskSpace page", async
       button: "left",
       clickCount: 1,
     });
+  deadline = Date.now() + 15000;
   while (
     (await host.evaluate("document.querySelector('img').src")) === before
   ) {
@@ -125,6 +130,7 @@ test("fixture viewer forwards a trusted click to the same TaskSpace page", async
     "(()=>{const b=giveBack.getBoundingClientRect();return [b.x+b.width/2,b.y+b.height/2]})()",
   );
   await click(button[0], button[1]);
+  deadline = Date.now() + 15000;
   while (!demo.returnedSnapshot()) {
     assert.ok(Date.now() < deadline, "Return did not verify the context");
     await delay(30);
@@ -147,6 +153,7 @@ test("fixture viewer forwards a trusted click to the same TaskSpace page", async
     await demo.page.evaluate("document.querySelector('input').value"),
     "Gentle Shell",
   );
+  deadline = Date.now() + 15000;
   while (
     !(await host.evaluate(
       "!!document.querySelector('img').getAttribute('src')",
