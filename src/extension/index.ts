@@ -57,6 +57,14 @@ export function browserExtension(pi: {
   registerTool: (tool: any) => void;
   on: (event: string, fn: () => Promise<void>) => void;
 }) {
+  const fixtures = new Map<
+    Spaces,
+    Promise<
+      Awaited<
+        ReturnType<typeof import("../embedded/paired.ts").openPairedFixture>
+      >
+    >
+  >();
   const tasks = new Map<string, string>();
   const stopTasks = pi.events?.on("gentle-pi:notification:source", (e) => {
     if (
@@ -276,6 +284,19 @@ export function browserExtension(pi: {
     signal?.throwIfAborted();
     const spaces = owned(ctx);
     const ui = ctx?.ui;
+    if (r.action === "syntheticViewer") {
+      let opening = fixtures.get(spaces);
+      if (!opening) {
+        opening = import("../embedded/paired.ts").then(
+          ({ openPairedFixture }) => openPairedFixture(),
+        );
+        fixtures.set(spaces, opening);
+        opening.catch(() => {
+          if (fixtures.get(spaces) === opening) fixtures.delete(spaces);
+        });
+      }
+      return (await opening).status();
+    }
     if (r.action === "status") return { spaces: spaces.names() };
     const name = r.name || "default";
     if (r.action === "close") {
@@ -605,6 +626,10 @@ export function browserExtension(pi: {
     await Promise.allSettled(
       [...galleries.values()].map(async (opening) => (await opening).close()),
     );
+    await Promise.allSettled(
+      [...fixtures.values()].map(async (opening) => (await opening).close()),
+    );
+    fixtures.clear();
     galleries.clear();
     stopTasks?.();
     tasks.clear();
