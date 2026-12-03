@@ -32,12 +32,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      # The EXE-only cache failed DirectWrite initialization on fresh Windows runners.
+      # Keep the Windows build and desktop smoke on the same runner.
       - id: host
+        if: runner.os != 'Windows'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: |
             paired-host/target/debug/gentle-shell-gpui
-            paired-host/target/debug/gentle-shell-gpui.exe
           key: native-fixture-${{ matrix.os }}-${{ hashFiles('.github/workflows/native-fixture.yml') }}
       - uses: dtolnay/rust-toolchain@stable
         if: steps.host.outputs.cache-hit != 'true'
@@ -46,11 +48,10 @@ jobs:
         working-directory: paired-host
         run: cargo build --locked -p gentle-shell-gpui
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        if: steps.host.outputs.cache-hit != 'true'
+        if: runner.os != 'Windows' && steps.host.outputs.cache-hit != 'true'
         with:
           path: |
             paired-host/target/debug/gentle-shell-gpui
-            paired-host/target/debug/gentle-shell-gpui.exe
           key: ${{ steps.host.outputs.cache-primary-key }}
       - name: Exercise the native webview and capture guard
         shell: bash
