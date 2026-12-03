@@ -28,6 +28,7 @@ export async function fixtureViewer() {
   let full: Awaited<ReturnType<Page["snapshot"]>> | undefined;
   const spaces = new Spaces();
   let space: TaskSpace, page: Page;
+  let displayed = false;
   let frames = 0,
     bytes = 0,
     stream: ServerResponse | undefined;
@@ -73,7 +74,7 @@ export async function fixtureViewer() {
         const img=document.querySelector("img"), status=document.querySelector("output");
         const events=new EventSource(location.pathname+"/frames");let frameEpoch;let inputQueue=Promise.resolve();
         function input(kind,params){const stamp=frameEpoch;inputQueue=inputQueue.then(()=>fetch(location.pathname+"/"+kind+"?"+new URLSearchParams({...params,epoch:stamp}),{method:"POST"})).then(r=>{if(!r.ok)throw new Error()}).catch(()=>{status.textContent="Entrada rechazada"});}
-        events.onmessage=e=>{const f=JSON.parse(e.data);img.onload=()=>{frameEpoch=f.epoch;status.textContent="Página de prueba disponible"};img.src="data:image/jpeg;base64,"+f.image};
+        events.onmessage=e=>{const f=JSON.parse(e.data);img.onload=()=>{frameEpoch=f.human?f.epoch:undefined;status.textContent=f.human?"Página de prueba disponible":"Visor vinculado";if(!img.dataset.displayed){img.dataset.displayed="1";void fetch(location.pathname+"/displayed",{method:"POST"});}};img.src="data:image/jpeg;base64,"+f.image};
         events.onerror=()=>{frameEpoch=undefined;img.removeAttribute("src");status.textContent="Desconectado";events.close()};
         events.addEventListener("paired",()=>{take.disabled=false;status.textContent="Visor vinculado"});
         take.onclick=async e=>{if(!e.isTrusted)return;take.disabled=true;
@@ -141,6 +142,17 @@ export async function fixtureViewer() {
           maxWidth: width,
           maxHeight: height,
         });
+        res.writeHead(204).end();
+        return;
+      }
+      if (
+        req.method === "POST" &&
+        req.url === path + "/displayed" &&
+        req.headers.origin === address.origin &&
+        binding &&
+        stream
+      ) {
+        displayed = true;
         res.writeHead(204).end();
         return;
       }
@@ -294,12 +306,19 @@ export async function fixtureViewer() {
         stream &&
         !stream.writableNeedDrain &&
         ready &&
-        isBound() &&
-        space.owner === "human" &&
+        binding &&
+        (isBound() ||
+          (space.owner === "agent" && binding.epoch === space.epoch + 1)) &&
         !space.pausing
       ) {
         stream.write(
-          "data:" + JSON.stringify({ epoch, image: event.data }) + "\n\n",
+          "data:" +
+            JSON.stringify({
+              epoch,
+              human: space.owner === "human",
+              image: event.data,
+            }) +
+            "\n\n",
         );
         frames++;
         bytes += Buffer.byteLength(event.data, "base64");
@@ -329,11 +348,21 @@ export async function fixtureViewer() {
         )
           throw new Error("Invalid surface binding");
         binding = { ...ack };
-        stream?.write("event: paired\ndata: {}\n\n");
+        if (stream) {
+          stream.write("event: paired\ndata: {}\n\n");
+          await page.send("Page.stopScreencast");
+          await page.send("Page.startScreencast", {
+            format: "jpeg",
+            quality: 70,
+            maxWidth: width,
+            maxHeight: height,
+          });
+        }
       },
       space,
       page,
       close,
+      displayed: () => displayed,
       returnedSnapshot: () => full,
       metrics: () => ({ frames, bytes }),
     };

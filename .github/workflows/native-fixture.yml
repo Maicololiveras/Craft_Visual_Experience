@@ -1,0 +1,41 @@
+name: Native GPUI synthetic viewer
+on:
+  pull_request:
+    paths:
+      - 'src/embedded/**'
+      - 'scripts/embedded/**'
+      - '.github/workflows/native-fixture.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-latest]
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Maicololiveras/gentle-shell-gpui
+          ref: 4d426a66c285117d06097744f2a1d46639219875
+          path: paired-host
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build paired host
+        working-directory: paired-host
+        run: cargo build --locked -p gentle-shell-gpui
+      - name: Exercise the native webview and capture guard
+        shell: bash
+        run: |
+          binary=paired-host/target/debug/gentle-shell-gpui
+          if [[ "$RUNNER_OS" == "Windows" ]]; then binary+=".exe"; fi
+          node --experimental-strip-types scripts/embedded/native-smoke.ts "$binary"

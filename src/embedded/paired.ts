@@ -30,6 +30,7 @@ export async function openPairedFixture(
       close: fixture.close,
       status: () => ({
         surface: binding.surface,
+        displayed: fixture.displayed(),
         space: fixture.space.id,
         page: fixture.page.id,
         owner: fixture.space.owner,
