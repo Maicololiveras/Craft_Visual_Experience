@@ -180,12 +180,14 @@ test("TTL is suspended during an operation", async () => {
     await spaces.use("ttl", { ttlMs: 30 }, async (s) => {
       await delay(70);
       assert.equal(await s.page().evaluate("1"), 1);
-      s.handOff();
+      await s.handOff();
     });
     await delay(100);
     assert.deepEqual(spaces.names(), ["ttl"]);
     (await spaces.existing("ttl"))!.takeOver();
-    await delay(200);
+    // Expiration starts disposal. The directory removes the row after Chromium exits.
+    const deadline = Date.now() + 10000;
+    while (spaces.names().length && Date.now() < deadline) await delay(25);
     assert.deepEqual(spaces.names(), []);
   } finally {
     await spaces.shutdown();

@@ -125,14 +125,7 @@ async function element(
       "Stale snapshot reference; read a fresh snapshot",
     );
   if (!ref && !explicit) {
-    const matches = rows.filter((r) =>
-      learned
-        ? r.role === learned.role && r.name === learned.name
-        : r.name === key,
-    );
-    const candidates = matches.length
-      ? matches
-      : rows.filter((r) => r.name === (learned?.name || key));
+    const candidates = rows.filter(r => r.name === (learned?.name ?? key));
     if (candidates.length > 1)
       throw new ElementResolutionError(
         "permanent",

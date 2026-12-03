@@ -472,6 +472,7 @@ export class Spaces {
   ) {
     clearTimeout(entry.expires);
     if (
+      !entry.task &&
       !entry.closing &&
       !entry.human &&
       !entry.users &&
