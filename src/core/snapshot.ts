@@ -1,4 +1,6 @@
 export interface Row {
+  identity?: string;
+  sensitive?: boolean;
   loc: string;
   role: string;
   name: string;
@@ -14,6 +16,10 @@ export class ElementResolutionError extends Error {
 }
 // Serialized into each isolated frame world. Locators encode shadow boundaries as JSON.
 export function scan(scope?: string) {
+  const world = globalThis as typeof globalThis & {
+    craftNodes?: WeakMap<Element, string>;
+  };
+  const identities = (world.craftNodes ??= new WeakMap());
   const rows: Row[] = [];
   function labelText(el?: Element | null): string {
     if (!el) return "";
@@ -64,8 +70,10 @@ export function scan(scope?: string) {
       if (
         !active ||
         !el.matches(
-          "a[href],button,input:not([type=hidden]),select,textarea,[role],h1,h2,h3,summary,[contenteditable=true]",
+          "a[href],button,input:not([type=hidden]),select,textarea,[role],h1,h2,h3,h4,h5,h6,summary,[contenteditable=true]",
         ) ||
+        el.closest("[hidden],[inert],[aria-hidden=true]") ||
+        getComputedStyle(el).visibility !== "visible" ||
         !el.getClientRects().length
       )
         continue;
@@ -91,6 +99,9 @@ export function scan(scope?: string) {
             h1: "heading",
             h2: "heading",
             h3: "heading",
+            h4: "heading",
+            h5: "heading",
+            h6: "heading",
           } as Record<string, string>
         )[tag] ||
         tag;
@@ -134,6 +145,13 @@ export function scan(scope?: string) {
       };
       if (!privateInput && ["input", "select", "textarea"].includes(tag))
         row.value = input.value.slice(0, 200);
+      if (!identities.has(el))
+        identities.set(
+          el,
+          Array.from(crypto.getRandomValues(new Uint32Array(3))).join("."),
+        );
+      if (privateInput) row.sensitive = true;
+      row.identity = identities.get(el);
       rows.push(row);
     }
   };
@@ -144,6 +162,15 @@ export class Snapshots {
   private baselines = new Map<string, Map<string, VisibleRow>>();
   private next = 0;
   private refs = new Map<string, string>();
+  private identities = new Map<string, string | undefined>();
+  clear() {
+    this.baselines.clear();
+    this.refs.clear();
+    this.identities.clear();
+  }
+  identity(ref: string) {
+    return this.identities.get(ref);
+  }
   locate(ref: string) {
     return this.refs.get(ref);
   }
@@ -157,8 +184,13 @@ export class Snapshots {
     const changes: { op: string; node: VisibleRow }[] = [];
     for (const row of rows) {
       const before = old.get(row.loc);
-      const ref = before?.ref || "@" + ++this.next;
-      const node = { ...row, ref };
+      const { identity, sensitive, ...visible } = row;
+      const ref =
+        before && this.identities.get(before.ref) === identity
+          ? before.ref
+          : "@" + ++this.next;
+      this.identities.set(ref, identity);
+      const node = { ...visible, ref };
       current.set(row.loc, node);
       this.refs.set(ref, row.loc);
       if (
@@ -201,6 +233,8 @@ export class Snapshots {
     this.refs.clear();
     for (const baseline of this.baselines.values())
       for (const node of baseline.values()) this.refs.set(node.ref, node.loc);
+    for (const ref of this.identities.keys())
+      if (!this.refs.has(ref)) this.identities.delete(ref);
     return {
       nodes,
       truncated: nodes.length !== changes.length,

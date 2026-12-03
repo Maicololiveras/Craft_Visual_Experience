@@ -6,12 +6,14 @@ import {
 } from "../core/space-manager.ts";
 import { type Options } from "../core/launcher.ts";
 import { run, listLearnings, type Step } from "../core/actions.ts";
+import { openGallery } from "./gallery.ts";
 import { BrowserDirectory } from "./directory.ts";
 import { randomUUID } from "node:crypto";
 import { visualReview } from "../core/visual-review.ts";
 import { quick } from "../core/quick.ts";
 type Request = {
   action: string;
+  taskId?: string;
   name?: string;
   pageId?: string;
   options?: Options;
@@ -51,9 +53,41 @@ export function browserExtension(pi: {
     message: { customType: string; content: string; display: boolean },
     options?: { triggerTurn: boolean; deliverAs?: "followUp" },
   ) => void;
+  events?: { on(name: string, fn: (value: any) => void): () => void };
   registerTool: (tool: any) => void;
   on: (event: string, fn: () => Promise<void>) => void;
 }) {
+  const tasks = new Map<string, string>();
+  const stopTasks = pi.events?.on("gentle-pi:notification:source", (e) => {
+    if (
+      e?.source !== "subagent" ||
+      typeof e.sessionId !== "string" ||
+      e.parentSessionId !== e.sessionId ||
+      typeof e.taskId !== "string" ||
+      typeof e.runId !== "string" ||
+      typeof e.producerId !== "string" ||
+      e.event !== "subagent." + e.status
+    )
+      return;
+    const key = JSON.stringify([e.sessionId, e.taskId]);
+    const lease = JSON.stringify([
+      e.sessionId,
+      e.taskId,
+      e.producerId,
+      e.runId,
+    ]);
+    if (e.status === "running" || e.status === "queued") tasks.set(key, lease);
+    if (
+      ["completed", "failed", "cancelled", "timed_out"].includes(e.status) &&
+      tasks.get(key) === lease
+    ) {
+      tasks.delete(key);
+      void sessions
+        .get(e.sessionId)
+        ?.finishTask(lease)
+        .catch(() => {});
+    }
+  });
   const localIdentity = randomUUID();
   const sessions = new Map<string, Spaces>();
   type Entry = { index: number; action: string; state: string };
@@ -66,7 +100,10 @@ export function browserExtension(pi: {
   );
   const writes = new Set(["navigate", "click", "fill", "press", "evaluate"]);
   const directory = new BrowserDirectory();
+  const galleries = new Map<Spaces, ReturnType<typeof openGallery>>();
   function publish() {
+    for (const gallery of galleries.values())
+      void gallery.then((g) => g.refresh()).catch(() => {});
     try {
       directory.publish(
         [...sessions].flatMap(([session, spaces]) =>
@@ -86,6 +123,29 @@ export function browserExtension(pi: {
     }
     return spaces;
   }
+  pi.registerCommand?.("galeria", {
+    description: "Galería visual de los espacios de esta sesión",
+    async handler(_, ctx) {
+      const spaces = owned(ctx);
+      let opening = galleries.get(spaces);
+      if (opening && !(await opening).closed) {
+        await (await opening).focus();
+        return;
+      }
+      opening = openGallery(
+        spaces,
+        "Agente · " +
+          (ctx.sessionManager?.getSessionId() || localIdentity).slice(0, 8),
+      );
+      galleries.set(spaces, opening);
+      try {
+        await opening;
+      } catch (e) {
+        if (galleries.get(spaces) === opening) galleries.delete(spaces);
+        throw e;
+      }
+    },
+  });
   pi.registerCommand?.("navegadores", {
     description: "Ver y controlar los navegadores de esta sesión",
     async handler(_args, ctx) {
@@ -111,7 +171,11 @@ export function browserExtension(pi: {
               " · " +
               state +
               " · " +
-              (space.page().origin || "Sin sitio"),
+              (space.owner === "agent" &&
+              !space.needsSnapshot &&
+              space.focusPageId
+                ? space.page(space.focusPageId).origin || "Sin sitio"
+                : "Sin previsualización"),
           };
         }),
       );
@@ -220,174 +284,248 @@ export function browserExtension(pi: {
       await spaces.close(name);
       return { closed: name };
     }
-    return spaces.use(name, r.options, async (space: TaskSpace) => {
-      signal?.throwIfAborted();
-      if (
-        space.owner === "human" &&
-        r.action !== "space" &&
-        r.action !== "history" &&
-        !(space.pending && r.action === "requestHuman")
-      )
-        throw new Error("Only the person can return control");
-      switch (r.action) {
-        case "visualReview": {
-          if (space.needsSnapshot)
-            throw new Error("Read a fresh snapshot of the returned page first");
-          const p = space.page(r.pageId);
-          return space.mutate(p.id, (check) =>
-            visualReview(p, r.phase ?? "", r.viewport ?? "desktop", () => {
-              check();
-              signal?.throwIfAborted();
-            }),
-          );
-        }
-        case "history":
-          return history.get(space) ?? [];
-        case "space":
-          return {
-            name,
-            owner: space.owner,
-            pending: space.pending,
-            pausing: space.pausing,
-            controlPage: space.controlPage,
-            needsSnapshot: space.needsSnapshot,
-            inFlight: (history.get(space) ?? []).flatMap((b) =>
-              b.steps
-                .filter((s) => s.state === "running")
-                .map((s) => ({ pageId: b.pageId, ...s })),
-            ),
-            pages: space.pages(),
-            tabs: space.tabs(),
-          };
-        case "newPage":
-          return { pageId: (await space.newPage()).id };
-        case "requestHuman": {
-          if (!r.reason || !Object.hasOwn(assistanceLabels, r.reason))
-            throw new Error("Expected login, verification or decision");
-          const reason = r.reason;
-          const page = space.page(r.pageId);
-          const dialog = new AbortController();
-          const pending = await space.requestHuman(
-            { reason, pageId: page.id },
-            () => {
-              const message = `${name}: ${assistanceLabels[reason]}. Al terminar pulsa «Devolver al agente» o escribe /browser-resume ${name}.`;
-              pi.sendMessage?.(
-                {
-                  customType: "gentle-browser-needs-human",
-                  content: message,
-                  display: true,
-                },
-                { triggerTurn: false },
+    if (
+      ![
+        "space",
+        "newPage",
+        "requestHuman",
+        "handoff",
+        "run",
+        "quick",
+        "snapshot",
+        "learnings",
+        "visualReview",
+        "history",
+      ].includes(r.action)
+    )
+      throw new Error("Unknown browser action");
+    if (r.action === "history" && !spaces.existing(name)) return [];
+    const task =
+      r.taskId &&
+      tasks.get(
+        JSON.stringify([ctx?.sessionManager?.getSessionId(), r.taskId]),
+      );
+    if (r.taskId && (!task || r.action !== "space"))
+      throw new Error(
+        "Expected an active task in this session when creating a space",
+      );
+    return spaces.use(
+      name,
+      r.options,
+      async (space: TaskSpace) => {
+        signal?.throwIfAborted();
+        if (
+          space.owner === "human" &&
+          r.action !== "space" &&
+          r.action !== "history" &&
+          !(space.pending && r.action === "requestHuman")
+        )
+          throw new Error("Only the person can return control");
+        if (
+          space.needsSnapshot &&
+          !["snapshot", "history", "space", "handoff", "requestHuman"].includes(
+            r.action,
+          )
+        )
+          throw new Error("Read a fresh snapshot of the returned page first");
+        switch (r.action) {
+          case "visualReview": {
+            if (space.needsSnapshot)
+              throw new Error(
+                "Read a fresh snapshot of the returned page first",
               );
-              if (ui?.select) {
-                void ui
-                  .select(message, ["Ver pestaña", "Seguir esperando"], {
-                    signal: dialog.signal,
-                  })
-                  .then(async (choice) => {
-                    if (
-                      choice === "Ver pestaña" &&
-                      space.pending?.pageId === page.id
-                    )
-                      await page.send("Page.bringToFront");
-                  })
-                  .catch(() => {});
-              } else ui?.notify(message, "warning");
-            },
-            () => {
-              dialog.abort();
-              pi.sendMessage?.(
-                {
-                  customType: "gentle-browser-resumed",
-                  display: true,
-                  content: `La persona devolvió el control del espacio ${JSON.stringify(name)}, pestaña ${JSON.stringify(page.id)}. Verifica el resultado antes de continuar la tarea.`,
-                },
-                ctx?.isIdle?.()
-                  ? { triggerTurn: true }
-                  : { triggerTurn: true, deliverAs: "followUp" },
-              );
-            },
-          );
-          return { owner: space.owner, pending };
-        }
-        case "handoff":
-          if (space.pending)
-            throw new Error(
-              "Only the person can return control after a request for assistance",
+            const p = space.page(r.pageId);
+            return space.mutate(p.id, (check) =>
+              visualReview(p, r.phase ?? "", r.viewport ?? "desktop", () => {
+                check();
+                signal?.throwIfAborted();
+              }),
             );
-          if (!["human", "agent"].includes(r.owner || ""))
-            throw new Error("Expected human or agent");
-          return {
-            owner:
-              r.owner === "human"
-                ? await space.handOff(space.page(r.pageId).id)
-                : space.takeOver(),
-          };
-        case "snapshot": {
-          const epoch = space.epoch;
-          const requested = r.pageId ?? space.needsSnapshot;
-          const fresh = !!requested && requested === space.needsSnapshot;
-          const page = fresh
-            ? await space.returnedPage(requested!)
-            : space.page(requested);
-          const result = await space.read(() =>
-            page.snapshot(fresh ? { maxTokens: r.maxTokens, diff: false } : r),
-          );
-          if (fresh && space.epoch === epoch) space.needsSnapshot = undefined;
-          return fresh ? { ...result, pageId: page.id } : result;
-        }
-        case "quick":
-          return space.read(() =>
-            quick(space.page(r.pageId), r.kind || "markdown", r.maxTokens),
-          );
-        case "learnings":
-          return space.read(() => listLearnings(space.page(r.pageId)));
-        case "run": {
-          if (!Array.isArray(r.steps)) throw new Error("Expected steps");
-          const p = space.page(r.pageId);
-          if (space.needsSnapshot)
-            throw new Error("Read a fresh snapshot of the returned page first");
-          const steps = r.steps;
-          if (steps.length > 256)
-            throw new Error("Maximum 256 steps per batch");
-          const batch: Batch = {
-            id: randomUUID(),
-            pageId: p.id,
-            steps: steps.map((s, index) => ({
-              index,
-              action: actions.has(s.action) ? s.action : "unknown",
-              state: "pending",
-            })),
-          };
-          const batches = history.get(space) ?? [];
-          batches.push(batch);
-          if (batches.length > 16) batches.shift();
-          history.set(space, batches);
-          return space.mutate(p.id, (check) =>
-            run(
-              p,
-              steps,
-              check,
-              signal,
-              (id) => space.adoptPopup(id, p.id),
-              (index, state) => {
-                const entry = batch.steps[index];
-                entry.state =
-                  state === "failed" && writes.has(entry.action)
-                    ? "failed-possible-effect"
-                    : state;
+          }
+          case "history":
+            return history.get(space) ?? [];
+          case "space":
+            return {
+              name,
+              owner: space.owner,
+              pending: space.pending,
+              pausing: space.pausing,
+              controlPage: space.controlPage,
+              needsSnapshot: space.needsSnapshot,
+              inFlight: (history.get(space) ?? []).flatMap((b) =>
+                b.steps
+                  .filter((s) => s.state === "running")
+                  .map((s) => ({ pageId: b.pageId, ...s })),
+              ),
+              pages: space.pages(),
+              tabs: space.tabs(),
+            };
+          case "newPage":
+            return { pageId: (await space.newPage()).id };
+          case "requestHuman": {
+            if (!r.reason || !Object.hasOwn(assistanceLabels, r.reason))
+              throw new Error("Expected login, verification or decision");
+            const reason = r.reason;
+            const page = space.page(r.pageId);
+            const dialog = new AbortController();
+            const pending = await space.requestHuman(
+              { reason, pageId: page.id },
+              () => {
+                const message = `${name}: ${assistanceLabels[reason]}. Al terminar pulsa «Devolver al agente» o escribe /browser-resume ${name}.`;
+                pi.sendMessage?.(
+                  {
+                    customType: "gentle-browser-needs-human",
+                    content: message,
+                    display: true,
+                  },
+                  { triggerTurn: false },
+                );
+                if (ui?.select) {
+                  void ui
+                    .select(message, ["Ver pestaña", "Seguir esperando"], {
+                      signal: dialog.signal,
+                    })
+                    .then(async (choice) => {
+                      if (
+                        choice === "Ver pestaña" &&
+                        space.pending?.pageId === page.id
+                      )
+                        await page.send("Page.bringToFront");
+                    })
+                    .catch(() => {});
+                } else ui?.notify(message, "warning");
               },
-              r.compact,
-            ),
-          );
+              () => {
+                dialog.abort();
+                pi.sendMessage?.(
+                  {
+                    customType: "gentle-browser-resumed",
+                    display: true,
+                    content: `La persona devolvió el control del espacio ${JSON.stringify(name)}, pestaña ${JSON.stringify(page.id)}. Verifica el resultado antes de continuar la tarea.`,
+                  },
+                  ctx?.isIdle?.()
+                    ? { triggerTurn: true }
+                    : { triggerTurn: true, deliverAs: "followUp" },
+                );
+              },
+            );
+            return { owner: space.owner, pending };
+          }
+          case "handoff":
+            if (space.pending)
+              throw new Error(
+                "Only the person can return control after a request for assistance",
+              );
+            if (!["human", "agent"].includes(r.owner || ""))
+              throw new Error("Expected human or agent");
+            return {
+              owner:
+                r.owner === "human"
+                  ? await space.handOff(space.page(r.pageId).id)
+                  : space.takeOver(),
+            };
+          case "snapshot": {
+            const epoch = space.epoch;
+            const requested = r.pageId ?? space.needsSnapshot;
+            const fresh = !!requested && requested === space.needsSnapshot;
+            const page = fresh
+              ? await space.returnedPage(requested!)
+              : space.page(requested);
+            const result = await space.read(async () => {
+              if (!fresh) return page.snapshot(r);
+              const before = await page.send("Page.getFrameTree");
+              const snapshot = await page.snapshot({
+                maxTokens: r.maxTokens,
+                diff: false,
+              });
+              const after = await page.send("Page.getFrameTree");
+              if (
+                before.frameTree.frame.loaderId !==
+                  after.frameTree.frame.loaderId ||
+                before.frameTree.frame.url !== after.frameTree.frame.url ||
+                (snapshot.truncated && !snapshot.nodes.length)
+              )
+                throw new Error("Fresh context could not be verified");
+              return snapshot;
+            });
+            if (fresh && space.epoch === epoch) {
+              space.needsSnapshot = undefined;
+              space.changed();
+            }
+            return fresh ? { ...result, pageId: page.id } : result;
+          }
+          case "quick": {
+            const epoch = space.epoch;
+            return space.read(() =>
+              quick(
+                space.page(r.pageId),
+                r.kind || "markdown",
+                r.maxTokens,
+                () => {
+                  if (space.epoch !== epoch)
+                    throw new Error("Control changed during capture");
+                  signal?.throwIfAborted();
+                },
+              ),
+            );
+          }
+          case "learnings":
+            return space.read(() => listLearnings(space.page(r.pageId)));
+          case "run": {
+            if (!Array.isArray(r.steps)) throw new Error("Expected steps");
+            const p = space.page(r.pageId);
+            if (space.needsSnapshot)
+              throw new Error(
+                "Read a fresh snapshot of the returned page first",
+              );
+            const steps = r.steps;
+            if (steps.length > 256)
+              throw new Error("Maximum 256 steps per batch");
+            const batch: Batch = {
+              id: randomUUID(),
+              pageId: p.id,
+              steps: steps.map((s, index) => ({
+                index,
+                action: actions.has(s.action) ? s.action : "unknown",
+                state: "pending",
+              })),
+            };
+            const batches = history.get(space) ?? [];
+            batches.push(batch);
+            if (batches.length > 16) batches.shift();
+            history.set(space, batches);
+            return space.mutate(p.id, (check) =>
+              run(
+                p,
+                steps,
+                check,
+                signal,
+                (id) => space.adoptPopup(id, p.id),
+                (index, state) => {
+                  const entry = batch.steps[index];
+                  entry.state =
+                    state === "failed" && writes.has(entry.action)
+                      ? "failed-possible-effect"
+                      : state;
+                },
+                r.compact,
+              ),
+            );
+          }
+          default:
+            throw new Error("Unknown browser action");
         }
-        default:
-          throw new Error("Unknown browser action");
-      }
-    });
+      },
+      task,
+    );
   }
   const properties = {
     action: { type: "string" },
+    taskId: {
+      type: "string",
+      description:
+        "On space creation, bind a new ephemeral space to an active Gentle Agents task in this session.",
+    },
     name: { type: "string" },
     pageId: { type: "string" },
     options: { type: "object" },
@@ -464,6 +602,12 @@ export function browserExtension(pi: {
     });
   }
   pi.on("session_shutdown", async () => {
+    await Promise.allSettled(
+      [...galleries.values()].map(async (opening) => (await opening).close()),
+    );
+    galleries.clear();
+    stopTasks?.();
+    tasks.clear();
     await Promise.all(
       [...sessions.values()].map((spaces) => spaces.shutdown()),
     );

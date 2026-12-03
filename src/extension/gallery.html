@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="es">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none';style-src 'unsafe-inline';base-uri 'none';form-action 'none'"
+  /><title>Espacios · Gentle Browser</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #edf2f9;
+      --surface: #f7faff;
+      --card: #fff;
+      --ink: #30343c;
+      --muted: #596578;
+      --line: #c6cfde;
+      --field: #eef3fa;
+      font:
+        15px/1.45 system-ui,
+        sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+    }
+    * {
+      box-sizing: border-box;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    body {
+      margin: 0;
+      padding: clamp(8px, 2vw, 28px);
+    }
+    main {
+      background: var(--surface);
+      min-height: calc(100dvh - 56px);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--line);
+      min-height: 60px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 20px;
+    }
+    h1 {
+      font-size: 16px;
+      font-weight: 600;
+      margin: 0;
+      flex: 1;
+    }
+    button,
+    select {
+      font: inherit;
+      color: inherit;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      min-height: 44px;
+      cursor: pointer;
+    }
+    button:focus-visible,
+    select:focus-visible {
+      outline: 3px solid #cf53a1;
+      outline-offset: 3px;
+    }
+    #grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+      max-width: 1010px;
+      margin: auto;
+      padding: 36px 24px 120px;
+    }
+    .tile {
+      align-self: start;
+      background: transparent;
+      border: 0;
+      text-align: left;
+      padding: 0;
+      min-width: 0;
+    }
+    .mini {
+      display: block;
+      border: 2px solid #719cef;
+      border-radius: 12px;
+      background: var(--card);
+      overflow: hidden;
+    }
+    .human {
+      border-color: #9b89c1;
+      box-shadow:
+        2px 0 0 #e59cb9,
+        -2px 0 0 #87aefa;
+    }
+    .bar {
+      display: block;
+      background: var(--field);
+      padding: 6px 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .body {
+      display: grid;
+      place-items: center;
+      min-height: 90px;
+      padding: 10px;
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+    strong,
+    small {
+      display: block;
+      overflow-wrap: anywhere;
+    }
+    strong {
+      margin-top: 7px;
+    }
+    small {
+      color: var(--muted);
+    }
+    #add {
+      align-self: start;
+      border: 2px dashed var(--line);
+      background: transparent;
+    }
+    #add b {
+      display: block;
+      font-size: 28px;
+    }
+    #add {
+      min-height: 115px;
+    }
+    #detail {
+      margin: 24px auto 120px;
+      width: min(90%, 1000px);
+    }
+    #detail .body {
+      min-height: 42vh;
+    }
+    aside {
+      position: fixed;
+      bottom: 15px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #282b32;
+      color: #f7faff;
+      border: 1px solid #596171;
+      border-radius: 15px;
+      padding: 8px 12px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      max-width: 96vw;
+    }
+    aside span {
+      min-width: 0;
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+    aside button {
+      white-space: nowrap;
+      background: #383e48;
+      border-color: #788399;
+      color: inherit;
+      font-size: 13px;
+      padding: 4px 9px;
+    }
+    #notice:not(:empty) {
+      margin: 12px;
+      color: var(--ink);
+    }
+    @media (max-width: 759px) {
+      #grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 13px;
+        padding: 20px 12px 120px;
+      }
+      aside {
+        width: max-content;
+      }
+      .body {
+        min-height: 78px;
+      }
+    }
+    @media (max-width: 359px) {
+      #grid {
+        grid-template-columns: 1fr;
+      }
+      aside {
+        flex-wrap: wrap;
+      }
+      header {
+        padding: 6px;
+      }
+    }
+    :root {
+      --bg: var(--ui-background);
+      --surface: var(--ui-stage);
+      --card: var(--ui-panel);
+      --ink: var(--ui-text);
+      --muted: var(--ui-muted);
+      --line: var(--ui-border);
+      --field: var(--ui-field);
+    }
+    aside {
+      background: var(--ui-dock);
+      color: var(--ui-dock-text);
+      border-color: var(--ui-dock-border);
+    }
+    aside button {
+      background: var(--ui-dock-button);
+      border-color: var(--ui-dock-border);
+    }
+    aside button:hover {
+      background: var(--ui-dock-button-hover);
+    }
+    button:focus-visible,
+    select:focus-visible {
+      outline-color: var(--ui-focus);
+    }
+    aside button:focus-visible {
+      outline-color: var(--ui-inverse-focus);
+    }
+    button:hover {
+      background-color: var(--ui-hover);
+    }
+    ::selection {
+      background: var(--ui-selection);
+      color: var(--ui-selection-text);
+    }
+  </style>
+  <main>
+    <header>
+      <button id="back" hidden>‹ Espacios</button>
+      <h1>Espacios de navegador</h1>
+      <select id="theme" aria-label="Tema local">
+        <option value="system">Sistema</option>
+        <option value="light">Claro</option>
+        <option value="neutral">Neutro</option>
+        <option value="gentleman">Gentleman</option>
+        <option value="host" disabled id="hostThemeOption">Adaptador</option>
+      </select>
+    </header>
+    <small id="themeStatus" style="padding: 6px 20px"></small>
+    <section id="grid" aria-label="Espacios de esta sesión"></section>
+    <section hidden id="detail"></section>
+    <p role="status" id="notice"></p>
+  </main>
+  <aside hidden>
+    <span id="who"></span><button id="focus">Ver navegador</button
+    ><button id="owner"></button>
+  </aside>
+</html>

@@ -4,6 +4,10 @@ import type { Page } from "./page.ts";
 const sizes = { desktop: [1280, 800], mobile: [390, 844] } as const;
 const baselines = new WeakMap<Page, Map<string, string>>();
 
+export function discardBaseline(page: Page) {
+  baselines.delete(page);
+}
+
 export async function visualReview(
   page: Page,
   phase: string,
@@ -82,7 +86,7 @@ function decodeCapture(data: string, width: number, height: number) {
     throw new Error("Unexpected Chromium screenshot format");
   const channels = header[9] === 2 ? 3 : 4;
   const parts: Buffer[] = [];
-  for (let pos = 8; pos + 12 <= png.length; ) {
+  for (let pos = 8; pos + 12 <= png.length;) {
     const length = png.readUInt32BE(pos);
     if (png.toString("ascii", pos + 4, pos + 8) === "IDAT")
       parts.push(png.subarray(pos + 8, pos + 8 + length));

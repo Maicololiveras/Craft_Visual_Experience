@@ -114,10 +114,11 @@ test("Chromium task isolation, policy, snapshots, actions, learning and shutdown
   await b.mutate(b.page().id, async () => true);
   assert.ok((await p.snapshot({})).nodes.length > 0);
   const blocked = a.mutate(p.id, async () => true);
-  a.handOff();
+  const drained = a.handOff();
   release();
   await held;
   await assert.rejects(blocked, /Control/);
+  await drained;
   a.takeOver();
   await a.mutate(p.id, async () => true);
   await spaces.shutdown();

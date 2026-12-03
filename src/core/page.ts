@@ -196,16 +196,30 @@ export class Page {
   }) {
     return this.snapshots.project(await this.rows(options.scope), options);
   }
-  async enableHandoff(change: (owner: "agent" | "human") => void) {
+  refreshControls: () => void = () => {};
+  async enableHandoff(
+    change: (owner: "agent" | "human") => void,
+    current: () => { human: boolean; disabled: boolean; label: string },
+  ) {
     const world = "gentle-browser-controls";
     const contexts = new Set<number>();
+    this.refreshControls = () => {
+      for (const contextId of contexts)
+        void this.send("Runtime.evaluate", {
+          contextId,
+          expression:
+            "globalThis.craftControl?.(" + JSON.stringify(current()) + ")",
+        }).catch(() => {});
+    };
     const created = (p: Params, id: string) => {
       if (
         id === this.session &&
         p.context.name === world &&
         this.policy.permits(p.context.origin)
-      )
+      ) {
         contexts.add(p.context.id);
+        this.refreshControls();
+      }
     };
     const removed = (p: Params, id: string) => {
       if (id === this.session) contexts.delete(p.executionContextId);
@@ -218,9 +232,11 @@ export class Page {
         id === this.session &&
         contexts.has(p.executionContextId) &&
         p.name === "__craftHuman" &&
-        ["human", "agent"].includes(p.payload)
-      )
-        change(p.payload);
+        ["human", "agent", "ready"].includes(p.payload)
+      ) {
+        if (p.payload === "ready") this.refreshControls();
+        else change(p.payload);
+      }
     };
     for (const [event, listener] of Object.entries({
       "Runtime.executionContextCreated": created,
@@ -242,10 +258,12 @@ export class Page {
       source: `if(window===top){const install=()=>{
       const host=document.createElement('aside');host.style.cssText='position:fixed;bottom:8px;right:8px;z-index:2147483647';
       const root=host.attachShadow({mode:'closed'});
-      for(const [owner,label] of [['human','Tomar control'],['agent','Devolver al agente']]){
-        const btn=document.createElement('button');btn.textContent=label;
-        btn.onclick=e=>{if(e.isTrusted)globalThis.__craftHuman(owner)};root.append(btn);
-      }
+      const btn=document.createElement('button');btn.disabled=true;
+      btn.style.cssText='border-radius:18px;padding:8px 14px;background:#282b32;color:white;border:1px solid #8793a7';
+      root.append(btn);let action;
+      globalThis.craftControl=state=>{action=state.human?'agent':'human';btn.textContent=state.label;btn.disabled=state.disabled};
+      btn.onclick=e=>{if(e.isTrusted && action && !btn.disabled)globalThis.__craftHuman(action)};
+      globalThis.__craftHuman('ready');
       document.body?.append(host);
     };if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install()}`,
     });
